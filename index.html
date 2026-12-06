@@ -76,6 +76,7 @@
       .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
       @media (prefers-color-scheme: dark){ .btn.pri{background:#155e8a;border-color:#155e8a} }
       .btn.acc{background:var(--accent);border-color:var(--accent);color:#fff}
+      .btn.xbtn{background:#000;border-color:#000;color:#fff}
       .btn.dgr{background:none;border-color:var(--bad);color:var(--bad)}
       .btn:disabled{opacity:.45;cursor:not-allowed}
       .btn.sm{padding:5px 10px;font-size:12.5px}
@@ -1998,8 +1999,41 @@ function viewGameOver(){
     '<p>経営 ' + G.day + '日目で資金繰りが限界に達しました。</p>' +
     '<p>累計販売 ' + G.stats.soldCount + '台｜到達した総資産 ' + man(nw) + '｜最終ランク「' + rankName(nw) + '」</p>' +
     '<p class="small muted">振り返り：仕入れ単価と在庫回転率、月末の固定費（家賃＋給料）が経営の鍵です。安く仕入れて早く売る、を徹底すると安定します。</p>' +
-    '<button class="btn acc" data-act="restart">新しい店舗で再挑戦する</button>' +
+    '<div class="row" style="justify-content:center"><button class="btn acc" data-act="restart">新しい店舗で再挑戦する</button>' +
+    '<button class="btn xbtn" data-act="share-x">𝕏 結果をXで共有</button></div>' +
     '<p style="margin-top:14px"><a href="https://life-sim-games.github.io/" target="_blank" rel="noopener">🎮 他のゲームも遊ぶ</a></p></div>';
+}
+/* ---------- X共有（ゲームオーバー） ---------- */
+var SHARE_URL = "https://life-sim-games.github.io/used-car-empire/";
+function tweetWeight(s){ // Xの重み付き文字数（日本語など=2、半角など=1）
+  var w = 0;
+  for (var i = 0; i < s.length; i++){
+    var c = s.codePointAt(i);
+    if (c > 0xFFFF) i++; // サロゲートペア（絵文字等）は1文字として数える
+    w += (c <= 0x10FF || (c >= 0x2000 && c <= 0x200D) || (c >= 0x2010 && c <= 0x201F) || (c >= 0x2032 && c <= 0x2037)) ? 1 : 2;
+  }
+  return w;
+}
+function buildShareText(name){
+  var nw = netWorth();
+  return "🚗『USED CAR EMPIRE』" + (name ? "「" + name + "」" : "") +
+    "経営" + G.day + "日目で倒産… 累計販売" + G.stats.soldCount + "台｜総資産" + man(nw) +
+    "｜ランク「" + rankName(nw) + "」 #USEDCAREMPIRE #ブラウザゲーム";
+}
+function shareOnX(){
+  var name = String(G.shopName || "");
+  var text = buildShareText(name);
+  // 本文＋区切りのスペース(1)＋URL(23) が制限280以内になるよう、店舗名を末尾から切り詰める
+  while (name && tweetWeight(text) + 1 + 23 > 280){
+    name = Array.from(name).slice(0, -1).join("");
+    text = buildShareText(name);
+  }
+  if (tweetWeight(text) + 1 + 23 > 280){ // 念のための最終ガード（通常は到達しない）
+    var chars = Array.from(text);
+    while (chars.length && tweetWeight(chars.join("")) + 1 + 23 > 280) chars.pop();
+    text = chars.join("");
+  }
+  window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(SHARE_URL), "_blank", "noopener");
 }
 /* ---------- 在庫 ---------- */
 function viewStock(){
@@ -2616,6 +2650,7 @@ document.addEventListener("click", function(e){
   else if (act === "bulk-price"){ bulkPrice(id); }
   else if (act === "bulk-service"){ bulkService(); }
   else if (act === "load-now"){ var d = loadSave(); if (d){ G = d; UI.view = "dash"; render(); toast("読み込みました"); } else toast("読み込めるセーブがありません"); }
+  else if (act === "share-x"){ shareOnX(); }
   else if (act === "wipe" || act === "restart"){ confirmInPage("セーブデータを削除してタイトルに戻りますか？", function(){ wipeSave(); G = null; UI.started = false; render(); }); }
 });
 
