@@ -645,7 +645,7 @@ function mkStaff(role, skill){
   var years = tier === 2 ? ri(6, 18) : tier === 1 ? ri(2, 8) : ri(0, 1);
   var salMult = (tier === 2 ? rnd(1.12, 1.3) : tier === 1 ? rnd(0.95, 1.1) : rnd(0.78, 0.92));
   return { id: uid("st"), name: pick(STAFF_NAMES), role: role, skill: sk, store: 1,
-    salary: Math.round(r.base * salMult / 1000) * 1000, fatigue: ri(0, 20), years: years,
+    salary: Math.round(r.base * salMult / 1000) * 1000, years: years,
     career: careerFor(role, tier, years), tier: tier, exp: 0,
     tierLabel: tier === 2 ? "即戦力" : tier === 1 ? "経験者" : "未経験・伸びしろ",
     record: { sold: 0, serviced: 0, bought: 0 } };
@@ -755,6 +755,16 @@ function staffSkill(role, store){
   if (!list.length) return 0;
   return Math.max.apply(null, list.map(function(s){ return s.skill; })) + (list.length-1)*4;
 }
+/* 店長による評判低下の緩和係数（1=緩和なし）。店長能力が高いほどクレーム時などの評判ダメージが小さくなる（最大50%緩和） */
+function repLossFactor(store){
+  var m = staffSkill("mgr", store == null ? null : store);
+  return 1 - Math.min(0.5, m * 0.005);
+}
+/* 整備の所要日数：整備士の能力が高いほど短縮（最大30%）。自社整備工場の短縮とも併用される */
+function serviceDays(job, car){
+  var d = job.days * (G.fac.workshop ? 0.8 : 1) * (1 - Math.min(0.3, staffSkill("mech", (car && car.store) || 1) * 0.003));
+  return Math.max(1, Math.round(d));
+}
 /* ---------- 査定スタッフの「目利き」 ---------- */
 var APPR_LV_NAME = ["Lv0 素人同然（修復歴も不具合も見えない）","Lv1 見習い（修復歴は判定できる）","Lv2 経験者（隠れ不具合の兆候が分かる）","Lv3 ベテラン（不具合の程度とクレームリスクまで見抜ける）"];
 function apprLevelOf(skill){ return skill >= 65 ? 3 : skill >= 45 ? 2 : skill >= 25 ? 1 : 0; }
@@ -804,7 +814,6 @@ function trainStaff(id){
   G.cash -= cost; addFin("fees", cost);
   var beforeLv = s.role === "appr" ? apprLevelOf(s.skill) : -1;
   s.skill = Math.min(95, s.skill + 3);
-  s.fatigue = clamp(s.fatigue + 12, 0, 100);
   s.trainKey = monthKey(G.day);
   if (s.role === "appr"){
     var afterLv = apprLevelOf(s.skill);
@@ -841,7 +850,8 @@ function reviewsHtml(limit){
 function monthlyFixed(){
   var region = REGIONS[G.region];
   var rent = region.rent + (G.fac.store2 ? 250000 : 0) + (G.fac.showroom ? 60000 : 0);
-  var util = Math.round(region.rent * 0.12 + G.inventory.length * 1200);
+  var utilBase = region.rent * 0.12 + G.inventory.length * 1200;
+  var util = Math.round(utilBase * (1 - Math.min(0.10, staffSkill("office") * 0.001))); // 事務スタッフが光熱費・諸経費の無駄を削減（能力×0.1%、上限10%。給与は削減対象外）
   var sal = G.staff.reduce(function(s,x){ return s + x.salary; }, 0);
   return { rent: rent, util: util, sal: sal, total: rent + util + sal };
 }
@@ -1042,7 +1052,7 @@ function doBuyback(idx, offer){
   var o = G.buyOffers[idx];
   if (!o || o.done) return;
   var fair = carValue(o.car, true) * 0.70; // 買取の標準査定＝相場の70%（実勢の買取水準 65〜75%の中心）
-  var p = clamp(0.05 + (offer / fair - 0.55) * 1.9, 0.02, 0.95);
+  var p = clamp(0.05 + (offer / fair - 0.55) * 1.9 + staffSkill("appr") * 0.0008, 0.02, 0.95); // 査定能力が高いと買取交渉がまとまりやすい
   o.done = true;
   if (Math.random() < p){
     if (buyCar(o.car, offer, "買取", 0)){
@@ -1123,7 +1133,7 @@ function orderService(carId, jobId, qIdx){
   if (G.cash < cost){ toast("資金不足で整備を発注できません"); return; }
   G.cash -= cost; addFin("service", cost);
   car.serviceCost += cost;
-  car.serviceQueue.push({ job: jobId, q: qIdx, left: Math.max(1, Math.round(job.days * (G.fac.workshop ? 0.8 : 1))), cost: cost });
+  car.serviceQueue.push({ job: jobId, q: qIdx, left: serviceDays(job, car), cost: cost });
   car.status = "service";
   G.tutorial.service = true;
   toast("整備を発注：" + job.nm + "（" + man(cost) + "）― 他の整備も並行して発注できます");
@@ -1205,8 +1215,8 @@ function bulkService(){
       var c = p.car;
       if (!c.serviceQueue) c.serviceQueue = [];
       c.serviceCost += p.oilCost + p.cleanCost;
-      c.serviceQueue.push({ job: "oil", q: 1, left: Math.max(1, Math.round(oil.days * (G.fac.workshop ? 0.8 : 1))), cost: p.oilCost });
-      c.serviceQueue.push({ job: "clean", q: 1, left: Math.max(1, Math.round(clean.days * (G.fac.workshop ? 0.8 : 1))), cost: p.cleanCost });
+      c.serviceQueue.push({ job: "oil", q: 1, left: serviceDays(oil, c), cost: p.oilCost });
+      c.serviceQueue.push({ job: "clean", q: 1, left: serviceDays(clean, c), cost: p.cleanCost });
       c.status = "service";
     });
     G.tutorial.service = true;
@@ -1313,7 +1323,7 @@ function negoChance(v, car, price){
   var fit = fitScore(v, car);
   var val = carValue(car);
   var priceRatio = price / Math.max(val, 1);
-  var p = fit * 0.8 - (priceRatio - 1) * 120 + (G.rep - 50) * 0.18 + staffSkill("sales", car.store || 1) * 0.14 + (G.fac.lounge ? 6 : 0);
+  var p = fit * 0.8 - (priceRatio - 1) * 120 + (G.rep - 50) * 0.18 + staffSkill("sales", car.store || 1) * 0.14 + staffSkill("mgr", car.store || 1) * 0.05 + (G.fac.lounge ? 6 : 0);
   if (G.rivals && G.rivals.length) p += clamp((1 - rivalAvgAgg()) * 6, -3, 3);
   if (price <= v.budget) p += 8; else p -= 14;
   return clamp(Math.round(p), 2, 96);
@@ -1377,7 +1387,7 @@ function sellCar(car, cashIn, visitor, viaNego){
   creditStaff("sales", "sold");
   var profit = cashIn - totalCost;
   var fair = clamp(1 - (cashIn / Math.max(carValue(car),1) - 1), 0.6, 1.15);
-  var satis = Math.round(clamp(45 + fair * 30 + car.quality * 18 + rnd(-6, 8), 5, 100));
+  var satis = Math.round(clamp(45 + fair * 30 + car.quality * 18 + staffSkill("sales", car.store || 1) * 0.08 + rnd(-6, 8), 5, 100)); // 営業の接客品質が満足度に反映（口コミ・評判にも連動）
   G.customers.unshift({ name: visitor ? visitor.name : "ネット経由の購入者", car: car.mk + " " + car.nm, day: G.day, price: cashIn, satis: satis, claim: false });
   if (Math.random() < 0.55){
     var rst = satis >= 85 ? 5 : satis >= 70 ? 4 : satis >= 50 ? 3 : satis >= 35 ? 2 : 1;
@@ -1386,6 +1396,7 @@ function sellCar(car, cashIn, visitor, viaNego){
   if (G.customers.length > 60) G.customers.length = 60;
   // 評判：適正価格・高品質はプラス、割高・低品質はマイナス
   var repDelta = (satis >= 70 ? 0.7 : satis <= 35 ? -2 : 0.1);
+  if (repDelta < 0) repDelta *= repLossFactor(car.store || 1); // 店長が低満足時の評判低下を緩和
   G.rep = clamp(G.rep + repDelta, 1, 100);
   // クレーム予約：故障リスクに応じて数日〜数週間後に発生しうる
   var risk = faultRisk(car);
@@ -1414,12 +1425,12 @@ function resolveClaim(id, mode){
   } else if (mode === "half"){
     var h = Math.round(cl.cost * 0.55 / 1000) * 1000;
     G.cash -= h; addFin("warranty", h);
-    G.rep = clamp(G.rep - 1, 1, 100);
+    G.rep = clamp(G.rep - 1 * repLossFactor(), 1, 100); // 店長がいると評判低下が緩和される
     if (Math.random() < 0.4) addReview(3, cl.buyer, cl.carName);
     addNews("クレーム対応", cl.carName + " の修理費を一部負担（" + man(h) + "）。購入者は渋々納得。", "info");
     toast("一部負担で対応しました");
   } else {
-    G.rep = clamp(G.rep - 4.5, 1, 100);
+    G.rep = clamp(G.rep - 4.5 * repLossFactor(), 1, 100); // 店長がいると評判低下が緩和される
     if (Math.random() < 0.85) addReview(1, cl.buyer, cl.carName);
     addNews("クレーム対応", cl.carName + " の不具合対応を断ったところ、口コミサイトに厳しい投稿が…評判が下がった。", "bad");
     toast("対応を断りました（評判ダウン）");
@@ -1592,8 +1603,6 @@ function advanceDay(force){
   // 市場リフレッシュ（3日ごと）
   if (G.day % 3 === 0) refreshMarket(false);
   if (G.day % 7 === 0) refreshCandidates();
-  // スタッフ疲労
-  G.staff.forEach(function(s){ s.fatigue = clamp(s.fatigue + ri(-2, 4), 0, 100); });
   // 月次決算
   if (isMonthEnd(G.day - 1)) monthEnd();
   // 資金ショート警告
@@ -2376,7 +2385,7 @@ function recordText(s){
   return parts.length ? parts.join("／") : "まだ実績なし";
 }
 function viewStaff(){
-  var h = '<h2 class="vt">従業員管理 <small>月給合計 ' + man(G.staff.reduce(function(s,x){ return s + x.salary; },0)) + '（月末に現金から差引）｜🎓研修：費用を払って能力+3（月1回／人・疲労+12）。査定スタッフは目利きLvが上がると仕入れで見える情報が増えます</small></h2>';
+  var h = '<h2 class="vt">従業員管理 <small>月給合計 ' + man(G.staff.reduce(function(s,x){ return s + x.salary; },0)) + '（月末に現金から差引）｜🎓研修：費用を払って能力+3（月1回／人）。査定スタッフは目利きLvが上がると仕入れで見える情報が増えます</small></h2>';
   h += storeSwitcherHtml();
   h += '<div class="grid g3">' + G.staff.map(function(s){
     var dest = (s.store || 1) === 2 ? 1 : 2;
@@ -2385,7 +2394,7 @@ function viewStaff(){
       '<div class="kv"><span>能力</span><b>' + s.skill + '</b></div><div class="kv"><span>経験</span><b>' + s.years + '年</b></div>' +
       (s.role === "appr" ? '<div class="kv"><span>目利き</span><b class="small">' + APPR_LV_NAME[apprLevelOf(s.skill)] + '</b></div><div class="kv"><span>成長</span><b class="small">仕入れあと' + Math.max(0, 3 - (s.exp || 0)) + '件で能力+1／🎓研修でも+3</b></div>' : '') +
       '<div class="kv"><span>在籍中の実績</span><b class="small">' + recordText(s) + '</b></div>' +
-      '<div class="kv"><span>月給</span><b class="num">' + man(s.salary) + '</b></div><div class="kv"><span>疲労</span><b>' + s.fatigue + '</b></div>' +
+      '<div class="kv"><span>月給</span><b class="num">' + man(s.salary) + '</b></div>' +
       '<div class="small muted">' + ROLES.filter(function(r){ return r.id===s.role; })[0].desc + '</div>' +
       '<div class="row" style="margin-top:8px">' + (s.skill >= 95 ? '<span class="tag good">能力上限</span>' : s.trainKey === monthKey(G.day) ? '<span class="tag">今月は研修済み</span>' : '<button class="btn sm pri" data-act="train" data-id="' + s.id + '">🎓 研修する（' + man(trainCost(s)) + '）</button>') +
       (G.fac.store2 ? '<button class="btn sm" data-act="staff-move" data-id="' + s.id + '">' + storeName(dest) + 'へ異動</button>' : '') +
