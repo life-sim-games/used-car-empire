@@ -1502,7 +1502,13 @@ function negoChance(v, car, price){
   var fit = fitScore(v, car);
   var val = carValue(car);
   var priceRatio = price / Math.max(val, 1);
-  var p = fit * 0.8 - (priceRatio - 1) * 120 + (G.rep - 50) * 0.18 + staffSkill("sales", car.store || 1) * 0.14 + staffSkill("mgr", car.store || 1) * 0.05 + (G.fac.lounge ? 6 : 0);
+  /* 価格（相場比）の影響：相場どおり〜割安は従来どおり（係数120）。割高側は傾斜を強め、
+     +10%で−18pt／+20%で−36pt／+30%で−60pt まで下がる（+20%超はさらに急勾配）。
+     評判やスタッフのボーナスが高くても、割高な値付けは成約率に響くようにする */
+  var priceAdj;
+  if (priceRatio <= 1) priceAdj = (1 - priceRatio) * 120;
+  else { var ex = priceRatio - 1; priceAdj = -(Math.min(ex, 0.2) * 180 + Math.max(0, ex - 0.2) * 240); }
+  var p = fit * 0.8 + priceAdj + (G.rep - 50) * 0.18 + staffSkill("sales", car.store || 1) * 0.14 + staffSkill("mgr", car.store || 1) * 0.05 + (G.fac.lounge ? 6 : 0);
   if (G.rivals && G.rivals.length) p += clamp((1 - rivalAvgAgg()) * 6, -3, 3);
   if (price <= v.budget) p += 8; else p -= 14;
   if (v.isRepeat) p += 10 + Math.max(0, Math.round(((v.prevSatis||60)-50)*0.12)); // 常連ボーナス：前回満足度が高いほど決めやすい
@@ -2080,7 +2086,7 @@ function viewTitle(){
   var h = '<main style="padding-top:26px"><div class="hero"><h1>USED CAR EMPIRE</h1>' +
     '<p style="font-size:16px;font-weight:700;opacity:1">— 中古車王への道 —</p>' +
     '<p>小さな中古車販売店からスタートし、仕入れ・整備・商談・資金繰りを乗り越えて総資産1億円の「中古車王」を目指す経営シミュレーション。</p>' +
-    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p><p style="opacity:1"><b>Ver 1.5</b>：商談で価格条件（値引き・オプション付帯）と下取り査定を組み合わせて提案できるように改善。条件を選ぶと成約見込と実質利益見込がその場で更新され、「この条件で提案する」で商談を実行します。</p></div>';
+    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p><p style="opacity:1"><b>Ver 1.5</b>：商談で価格条件（値引き・オプション付帯）と下取り査定を組み合わせて提案できるように改善。条件を選ぶと成約見込と実質利益見込がその場で更新され、「この条件で提案する」で商談を実行します。</p><p style="opacity:1"><b>Ver 1.6</b>：商談の成約率で「価格（相場との差）」の影響を強化。相場より割高な値付けほど成約率が大きく下がるようになりました（相場どおり〜割安の価格帯は従来どおり）。お客様が金額を見て買うかどうかを決めるようになります。</p></div>';
   if (sv) h += '<div class="card" style="margin-top:14px"><div class="row"><div><b>セーブデータがあります</b><div class="small muted">前回の経営状態から再開できます</div></div><span class="sp"></span>' +
     '<button class="btn acc" id="btn-continue">▶ つづきから始める</button>' +
     '<button class="btn dgr" id="btn-wipe">セーブを削除</button></div></div>';
