@@ -157,6 +157,9 @@
       .support-banner-link{display:block;width:80%;max-width:480px;margin:14px auto 0;line-height:0;border-radius:10px;overflow:hidden}
       .support-banner-link:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
       .support-banner-img{display:block;width:100%;height:auto;aspect-ratio:1200/360}
+      /* 応援バナーはページの一番下に小さく置く（スクロールには追従しない） */
+      .support-bottom{max-width:1180px;margin:0 auto;padding:4px 14px calc(26px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));display:flex;justify-content:center}
+      .support-bottom .support-banner-link{margin:0;width:min(62vw,240px);max-width:240px}
     </style>
   </head>
   <body>
@@ -174,6 +177,7 @@ var SAVE_KEY = "uce_save_v1";
 var SAVE_VER = 1;
 var SUPPORT_BANNER_SRC = "assets/support-banner.webp";
 var SUPPORT_BANNER_HTML = '<a class="support-banner-link" href="https://ofuse.me/shinkantoku" target="_blank" rel="noopener"><img class="support-banner-img" src="' + SUPPORT_BANNER_SRC + '" alt="しん監督を応援する（OFUSEで応援メッセージが送れます）" width="1200" height="360"></a>';
+var SUPPORT_BOTTOM_HTML = '<div class="support-bottom">' + SUPPORT_BANNER_HTML + '</div>';
 
 /* ---------- utils ---------- */
 function rnd(a,b){ return a + Math.random()*(b-a); }
@@ -337,7 +341,40 @@ var MODELS = [
  {mk:"ボルボ",nm:"XC40",cat:"SUV",body:"SUV",np:529,med:268,pop:4,rare:2,fuel:15,br:4,gr:["プラス B3","アルティメット B4","リチャージ"],ageR:[1,8]},
  {mk:"ボルボ",nm:"V60",cat:"輸入車",body:"ステーションワゴン",np:589,med:295,pop:3,rare:3,fuel:15,br:4,gr:["プラス B4","アルティメット B5","クロスカントリー"],ageR:[1,8]},
  {mk:"プジョー",nm:"208",cat:"輸入車",body:"ハッチバック",np:315,med:138,pop:3,rare:3,fuel:18,br:3,gr:["アリュール","GT","e-208 GT"],ageR:[1,6]},
- {mk:"プジョー",nm:"3008",cat:"SUV",body:"SUV",np:489,med:235,pop:3,rare:3,fuel:17,br:3,gr:["アリュール","GT","GT ハイブリッド"],ageR:[1,9]}
+ {mk:"プジョー",nm:"3008",cat:"SUV",body:"SUV",np:489,med:235,pop:3,rare:3,fuel:17,br:3,gr:["アリュール","GT","GT ハイブリッド"],ageR:[1,9]},
+ /* --- 車種追加（2026-12追加分：国産32車種で全160車種）。セーブ互換のため必ず末尾に足すこと --- */
+ {mk:"トヨタ",nm:"シエンタ",cat:"ミニバン",body:"コンパクトミニバン",np:240,med:155,pop:5,rare:1,fuel:20,br:3,gr:["X","G","ハイブリッド G"]},
+ {mk:"トヨタ",nm:"ヴェルファイア",cat:"ミニバン",body:"ミニバン",np:660,med:380,pop:5,rare:2,fuel:13,br:5,gr:["Z","ゴールデンアイズ","エグゼクティブラウンジ Z"]},
+ {mk:"トヨタ",nm:"ヤリスクロス",cat:"SUV",body:"SUV",np:210,med:185,pop:5,rare:1,fuel:24,br:3,gr:["X","G","Z","ハイブリッド Z"],ageR:[1,6]},
+ {mk:"トヨタ",nm:"マークX",cat:"セダン",body:"セダン",np:310,med:110,pop:3,rare:3,fuel:12,br:4,gr:["250G","250S","350S","GRMN"],ageR:[7,21]},
+ {mk:"トヨタ",nm:"チェイサー",cat:"セダン",body:"セダン",np:300,med:280,pop:4,rare:5,fuel:11,br:3,gr:["ツアラーV","ツアラーS","アバンテ"],ageR:[25,33]},
+ {mk:"トヨタ",nm:"セリカ",cat:"スポーツカー",body:"クーペ",np:240,med:95,pop:3,rare:4,fuel:13,br:3,gr:["SS-I","SS-II","GT-FOUR"],ageR:[21,32]},
+ {mk:"トヨタ",nm:"ソアラ",cat:"高級車",body:"クーペ",np:550,med:180,pop:3,rare:4,fuel:10,br:5,gr:["2.5GT ツインターボ","4.0GT","430SCV"],ageR:[21,35]},
+ {mk:"日産",nm:"エルグランド",cat:"ミニバン",body:"ミニバン",np:450,med:150,pop:3,rare:2,fuel:11,br:4,gr:["250ハイウェイスター","350ハイウェイスター","VIP"]},
+ {mk:"日産",nm:"キューブ",cat:"コンパクトカー",body:"ハッチバック",np:170,med:45,pop:3,rare:2,fuel:16,br:2,gr:["15X","15G","ライダー"],ageR:[7,24]},
+ {mk:"日産",nm:"シルビア",cat:"スポーツカー",body:"クーペ",np:250,med:450,pop:5,rare:5,fuel:11,br:3,gr:["スペックR","スペックS","K's"],ageR:[24,37]},
+ {mk:"日産",nm:"ステージア",cat:"セダン",body:"ステーションワゴン",np:320,med:120,pop:3,rare:4,fuel:11,br:3,gr:["25t RS FOUR","260RS オーテック","アクシス"],ageR:[20,30]},
+ {mk:"日産",nm:"サクラ",cat:"軽自動車",body:"軽ハイトワゴン",np:250,med:145,pop:4,rare:2,fuel:25,br:3,gr:["X","G"],ageR:[1,4]},
+ {mk:"ホンダ",nm:"オデッセイ",cat:"ミニバン",body:"ミニバン",np:360,med:210,pop:4,rare:2,fuel:15,br:3,gr:["アブソルート","アブソルート EX","e:HEV アブソルート"]},
+ {mk:"ホンダ",nm:"ヴェゼル",cat:"SUV",body:"SUV",np:280,med:190,pop:5,rare:1,fuel:20,br:3,gr:["G","e:HEV X","e:HEV Z"]},
+ {mk:"ホンダ",nm:"S2000",cat:"スポーツカー",body:"オープンカー",np:380,med:550,pop:5,rare:5,fuel:11,br:3,gr:["ベースグレード","タイプV","タイプS"],ageR:[17,27]},
+ {mk:"ホンダ",nm:"ビート",cat:"軽自動車",body:"オープンカー",np:140,med:95,pop:4,rare:4,fuel:16,br:2,gr:["ベースグレード","バージョンF","バージョンZ"],ageR:[30,35]},
+ {mk:"三菱",nm:"デリカD:5",cat:"ミニバン",body:"ミニバン",np:430,med:220,pop:4,rare:2,fuel:13,br:3,gr:["M","G","G パワーパッケージ"]},
+ {mk:"三菱",nm:"デリカミニ",cat:"軽自動車",body:"軽ハイトワゴン",np:185,med:150,pop:4,rare:1,fuel:20,br:2,gr:["G","T","T プレミアム"],ageR:[1,3]},
+ {mk:"三菱",nm:"アウトランダー",cat:"SUV",body:"SUV",np:460,med:230,pop:3,rare:2,fuel:18,br:3,gr:["M","G","P","PHEV P"]},
+ {mk:"三菱",nm:"ディアマンテ",cat:"セダン",body:"セダン",np:320,med:45,pop:2,rare:4,fuel:11,br:3,gr:["25V","30R","30R-SE"],ageR:[21,31]},
+ {mk:"スズキ",nm:"ジムニー",cat:"軽自動車",body:"SUV",np:175,med:165,pop:5,rare:2,fuel:15,br:2,gr:["XG","XL","XC"]},
+ {mk:"スズキ",nm:"スペーシア",cat:"軽自動車",body:"軽ハイトワゴン",np:165,med:110,pop:5,rare:1,fuel:22,br:2,gr:["ハイブリッド G","ハイブリッド X","カスタム ハイブリッド XS"]},
+ {mk:"スズキ",nm:"ソリオ",cat:"コンパクトカー",body:"ハッチバック",np:175,med:105,pop:4,rare:1,fuel:22,br:2,gr:["G","ハイブリッド MZ","バンディット ハイブリッド MV"]},
+ {mk:"ダイハツ",nm:"ロッキー",cat:"SUV",body:"SUV",np:200,med:145,pop:3,rare:1,fuel:20,br:2,gr:["L","X","G","プレミアム G"],ageR:[1,7]},
+ {mk:"ダイハツ",nm:"アトレー",cat:"軽自動車",body:"軽ワゴン",np:175,med:120,pop:3,rare:1,fuel:16,br:2,gr:["X","RS","カスタムターボ RS"]},
+ {mk:"スバル",nm:"レヴォーグ",cat:"セダン",body:"ステーションワゴン",np:340,med:185,pop:4,rare:2,fuel:15,br:3,gr:["GT","GT-S","STI スポーツ"]},
+ {mk:"スバル",nm:"レガシィB4",cat:"セダン",body:"セダン",np:330,med:95,pop:3,rare:3,fuel:14,br:3,gr:["ベースグレード","リミテッド","2.0GT スペックB"],ageR:[7,27]},
+ {mk:"スバル",nm:"BRZ",cat:"スポーツカー",body:"クーペ",np:330,med:265,pop:4,rare:3,fuel:13,br:3,gr:["R","S","STI スポーツ"]},
+ {mk:"マツダ",nm:"デミオ",cat:"コンパクトカー",body:"ハッチバック",np:160,med:75,pop:3,rare:1,fuel:20,br:2,gr:["13S","15S","XD ツーリング"],ageR:[7,24]},
+ {mk:"マツダ",nm:"アテンザ",cat:"セダン",body:"セダン",np:300,med:110,pop:3,rare:2,fuel:16,br:3,gr:["20S","25S Lパッケージ","XD Lパッケージ"],ageR:[7,24]},
+ {mk:"マツダ",nm:"AZ-1",cat:"軽自動車",body:"クーペ",np:150,med:220,pop:3,rare:5,fuel:15,br:2,gr:["ベースグレード","マツダスピードバージョン"],ageR:[32,34]},
+ {mk:"マツダ",nm:"MAZDA3",cat:"コンパクトカー",body:"ハッチバック",np:260,med:175,pop:4,rare:2,fuel:17,br:3,gr:["15S","20S プロアクティブ","ファストバック X"],ageR:[1,7]}
 ];
 var CATS = ["軽自動車","コンパクトカー","ハイブリッドカー","ミニバン","SUV","セダン","スポーツカー","高級車","輸入車","商用車"];
 var COLORS = ["パールホワイト","ブラック","シルバー","グレー","レッド","ブルー","ネイビー","ベージュ","グリーン","ブラウン","ワインレッド","オレンジ"];
@@ -365,17 +402,54 @@ var QUALITY = [
 
 /* ---------- 顧客タイプ ---------- */
 var CUST_TYPES = [
- {id:"price", nm:"価格重視の主婦", want:null, budget:[40,120], kmMax:120000, disc:0.9, desc:"とにかく安く。値引き交渉に強い"},
- {id:"lowkm", nm:"低走行車マニア", want:null, budget:[80,350], kmMax:40000, disc:0.4, desc:"走行距離にこだわる"},
- {id:"eco", nm:"燃費重視の通勤族", want:["ハイブリッドカー","コンパクトカー","軽自動車"], budget:[60,220], kmMax:100000, disc:0.5, desc:"燃費と維持費を気にする"},
- {id:"family", nm:"子育てファミリー", want:["ミニバン","SUV"], budget:[120,380], kmMax:90000, disc:0.5, desc:"広さと安全装備を重視"},
- {id:"lux", nm:"高級車志向の社長", want:["高級車","輸入車","セダン"], budget:[300,1200], kmMax:60000, disc:0.2, desc:"ブランドと状態を重視。値引きには鈍感"},
- {id:"sport", nm:"スポーツカー愛好家", want:["スポーツカー"], budget:[150,600], kmMax:80000, disc:0.3, desc:"機関状態と希少性を重視"},
- {id:"collector", nm:"希少車コレクター", want:["スポーツカー","輸入車","セダン"], budget:[200,1000], kmMax:100000, disc:0.1, desc:"珍しい車に弱い"},
- {id:"first", nm:"初めての車購入・大学生", want:["軽自動車","コンパクトカー"], budget:[30,110], kmMax:110000, disc:0.7, desc:"予算は厳しめ。丁寧な接客に弱い"},
- {id:"urgent", nm:"車が壊れて急ぎの人", want:null, budget:[50,250], kmMax:130000, disc:0.15, desc:"即決しやすい。多少高くても買う"},
- {id:"biz", nm:"個人事業主", want:["商用車","軽自動車"], budget:[50,280], kmMax:150000, desc:"仕事用。実用性と価格のバランス"}
+ {id:"price", nm:"価格重視の主婦", want:["軽自動車","コンパクトカー","ミニバン","ハイブリッドカー"], budget:[40,120], kmMax:120000, disc:0.9, desc:"とにかく安く。値引き交渉に強い", ageR:[32,48], jobs:["主婦","パート勤務","スーパー勤務（パート）"], tradeCats:["軽自動車","コンパクトカー","ミニバン","ハイブリッドカー"], tradeProb:0.62, tradeAgeR:[5,12]},
+ {id:"lowkm", nm:"低走行車マニア", want:["コンパクトカー","セダン","SUV","ハイブリッドカー"], budget:[80,350], kmMax:40000, disc:0.4, desc:"走行距離にこだわる", ageR:[35,60], jobs:["会社員","公務員","自営業"], tradeCats:["コンパクトカー","セダン","SUV","ハイブリッドカー","ミニバン"], tradeProb:0.5, tradeAgeR:[2,6]},
+ {id:"eco", nm:"燃費重視の通勤族", want:["ハイブリッドカー","コンパクトカー","軽自動車"], budget:[60,220], kmMax:100000, disc:0.5, desc:"燃費と維持費を気にする", ageR:[26,50], jobs:["会社員","公務員","看護師","エンジニア"], tradeCats:["軽自動車","コンパクトカー","ハイブリッドカー"], tradeProb:0.6, tradeAgeR:[4,10]},
+ {id:"family", nm:"子育てファミリー", want:["ミニバン","SUV"], budget:[120,380], kmMax:90000, disc:0.5, desc:"広さと安全装備を重視", ageR:[30,44], jobs:["会社員","公務員","看護師","自営業"], tradeCats:["コンパクトカー","ミニバン","SUV","ハイブリッドカー"], tradeProb:0.7, tradeAgeR:[4,10]},
+ {id:"lux", nm:"高級車志向の社長", want:["高級車","輸入車","セダン"], budget:[300,1200], kmMax:60000, disc:0.2, desc:"ブランドと状態を重視。値引きには鈍感", ageR:[48,68], jobs:["会社経営者","開業医","不動産経営者"], tradeCats:["高級車","輸入車","セダン","SUV"], tradeProb:0.75, tradeAgeR:[3,7]},
+ {id:"sport", nm:"スポーツカー愛好家", want:["スポーツカー"], budget:[150,600], kmMax:80000, disc:0.3, desc:"機関状態と希少性を重視", ageR:[24,45], jobs:["会社員","自営業","エンジニア","医師"], tradeCats:["スポーツカー","セダン","コンパクトカー"], tradeProb:0.55, tradeAgeR:[3,9]},
+ {id:"collector", nm:"希少車コレクター", want:["スポーツカー","輸入車","セダン"], budget:[200,1000], kmMax:100000, disc:0.1, desc:"珍しい車に弱い", ageR:[42,65], jobs:["会社経営者","投資家","開業医","自営業"], tradeCats:["スポーツカー","輸入車","セダン","高級車"], tradeProb:0.4, tradeAgeR:[5,18]},
+ {id:"first", nm:"初めての車購入・大学生", want:["軽自動車","コンパクトカー"], budget:[30,110], kmMax:110000, disc:0.7, desc:"予算は厳しめ。丁寧な接客に弱い", ageR:[18,22], jobs:["大学生","専門学生","新社会人"], tradeCats:[], tradeProb:0, tradeAgeR:[8,14]},
+ {id:"urgent", nm:"車が壊れて急ぎの人", want:["軽自動車","コンパクトカー","ハイブリッドカー","ミニバン","SUV"], budget:[50,250], kmMax:130000, disc:0.15, desc:"即決しやすい。多少高くても買う", ageR:[28,55], jobs:["会社員","自営業","配送ドライバー","介護職"], tradeCats:["軽自動車","コンパクトカー","ハイブリッドカー","ミニバン","SUV","セダン"], tradeProb:0.35, tradeAgeR:[8,15]},
+ {id:"biz", nm:"個人事業主", want:["商用車","軽自動車"], budget:[50,280], kmMax:150000, desc:"仕事用。実用性と価格のバランス", ageR:[30,58], jobs:["個人事業主","自営業","農業","建設業"], tradeCats:["商用車","軽自動車","SUV"], tradeProb:0.7, tradeAgeR:[5,12]}
 ];
+function custTypeById(id){ for (var i=0;i<CUST_TYPES.length;i++) if (CUST_TYPES[i].id===id) return CUST_TYPES[i]; return CUST_TYPES[2]; }
+var CAT_MIN_BUDGET = {"高級車":300,"スポーツカー":150,"輸入車":130,"SUV":110,"セダン":90,"ミニバン":95,"ハイブリッドカー":60,"コンパクトカー":40,"軽自動車":30,"商用車":45};
+function catAffordable(cat, budgetYen){ if (!cat) return true; var mn = CAT_MIN_BUDGET[cat]||40; return budgetYen >= mn*10000*0.75; }
+function plausibleModelIdx(cats, budgetYen, opts){
+  opts = opts||{};
+  var pool = MODELS.map(function(m,i){ return {m:m,i:i}; }).filter(function(x){
+    if (cats && cats.length && cats.indexOf(x.m.cat)<0) return false;
+    if (x.m.mk==="光岡" && !opts.allowRare) { /* 光岡はコレクター/高級系のみ */ if (!cats || (cats.indexOf("スポーツカー")<0 && cats.indexOf("高級車")<0)) return false; }
+    var medYen = (x.m.med||x.m.np)*10000;
+    if (budgetYen && !opts.noBudgetCap){
+      var cap = budgetYen * (opts.capMult||1.35) + 400000;
+      if (medYen > cap && x.m.cat!=="高級車") return false;
+      if (medYen > cap*1.6) return false;
+    }
+    return true;
+  });
+  if (!pool.length) pool = MODELS.map(function(m,i){ return {m:m,i:i}; }).filter(function(x){ return !cats || !cats.length || cats.indexOf(x.m.cat)>=0; });
+  if (!pool.length) return pickModelIdx();
+  var tot=0,i,r; for (i=0;i<pool.length;i++) tot += modelWeight(pool[i].m);
+  r = Math.random()*tot; for (i=0;i<pool.length;i++){ r -= modelWeight(pool[i].m); if (r<=0) return pool[i].i; } return pool[pool.length-1].i;
+}
+function genTradeCarForVisitor(v){
+  var t = custTypeById(v.typeId);
+  var cats = (t && t.tradeCats && t.tradeCats.length) ? t.tradeCats : ["軽自動車","コンパクトカー"];
+  var budget = v.budget || (t ? t.budget[0]*10000 : 800000);
+  var mi = plausibleModelIdx(cats, budget, {capMult: v.typeId==="lux"||v.typeId==="collector" ? 1.1 : 1.2});
+  var ageR = (t && t.tradeAgeR) ? t.tradeAgeR : [4,10];
+  var age = ri(ageR[0], ageR[1]);
+  var m = MODELS[mi];
+  if (m.ageR) age = clamp(age, Math.max(ageR[0], m.ageR[0]-2), Math.min(ageR[1]+3, m.ageR[1]));
+  var kmPerYear = v.typeId==="lowkm" ? rnd(3000,6000) : v.typeId==="biz" ? rnd(10000,16000) : rnd(6500,11500);
+  var km = Math.round(clamp(age*kmPerYear*rnd(0.7,1.15), 4000, 240000)/100)*100;
+  if (v.typeId==="lowkm") km = Math.min(km, 55000);
+  var car = genCar(mi, {via:"下取り", age: age, km: km});
+  car.year = 2026 - age; car.km = km;
+  return car;
+}
 var CUST_NAMES = ["田中","佐藤","鈴木","高橋","渡辺","伊藤","山本","中村","小林","加藤","吉田","山田","佐々木","山口","松本","井上","木村","林","斎藤","清水","森","池田","橋本","阿部","石川","前田","藤田","後藤","岡田","長谷川"];
 
 /* ---------- 従業員 ---------- */
@@ -441,6 +515,8 @@ var ACHIEVEMENTS = [
  {id:"rare_sale", nm:"希少車ハンター", desc:"希少性4以上の車を販売", ic:"💎"},
  {id:"lux_sale", nm:"高額成約", desc:"500万円以上の車を販売", ic:"✨"},
  {id:"buyback1", nm:"買取成立", desc:"一般客からの買取を成立させる", ic:"🤝"},
+ {id:"repeat1", nm:"常連さんの帰還", desc:"リピーター客が乗り換えで再来店し、成約する", ic:"🔁"},
+ {id:"repeat5", nm:"常連5人", desc:"リピーター成約が累計5件に到達", ic:"💞"},
  {id:"tradein1", nm:"下取り獲得", desc:"商談で下取りを獲得する", ic:"🔄"},
  {id:"store2", nm:"2店舗経営", desc:"第2店舗を開設する", ic:"🏢"},
  {id:"net50m", nm:"資産5,000万円", desc:"総資産（現金＋在庫−借入）が5,000万円を超える", ic:"🏦"},
@@ -477,7 +553,7 @@ function genCar(modelIdx, opts){
   return car;
 }
 function modelByName(nm){ for (var i=0;i<MODELS.length;i++) if (MODELS[i].nm===nm) return i; return 0; }
-function modelWeight(m){ if (m.nm==="オロチ" || m.nm==="LFA") return 0.05; if (m.nm==="センチュリー") return 0.1; if (m.mk==="光岡") return 0.2; if (m.nm==="900") return 0.08; if (m.mk==="サーブ") return 0.15; if (m.mk==="いすゞ") return 0.12; if (m.nm==="RX-7") return 0.35; if (m.nm==="911 カレラ") return 0.4; if (m.nm==="Fタイプ" || m.nm==="GTO") return 0.5; if (m.nm==="RX-8" || m.nm==="ミラジーノ") return 0.6; if (m.nm==="パンダ") return 0.7; if (m.nm==="アイオニック5") return 0.8; if (m.nm==="NSX（NA1）") return 0.2; if (m.nm==="NSX（NC1）") return 0.1; if (m.nm==="MC20") return 0.08; if (m.nm==="DB11") return 0.15; if (m.nm==="ヴァンテージ" || m.nm==="ラピード") return 0.2; if (m.nm==="DBX") return 0.25; if (m.mk==="アストンマーティン") return 0.3; if (m.nm==="コルベット" || m.nm==="グラントゥーリズモ") return 0.35; if (m.mk==="シボレー" || m.mk==="ダッジ") return 0.45; if (m.nm==="ディスカバリー") return 0.5; if (m.mk==="マセラティ") return 0.55; if (m.mk==="ランドローバー") return 0.65; if (m.nm==="GT-R") return 0.22; if (m.nm==="シーマ") return 0.4; if (m.nm==="クラウンコンフォート") return 0.5; if (m.nm==="ローマ") return 0.12; if (m.nm==="488 GTB") return 0.15; if (m.nm==="ウラカン") return 0.18; if (m.nm==="ウルス") return 0.25; if (m.mk==="フェラーリ" || m.mk==="ランボルギーニ") return 0.2; if (m.mk==="テスラ") return 0.85; if (m.nm==="ラングラー") return 0.7; if (m.nm==="グランドチェロキー") return 0.55; if (m.mk==="ジープ") return 0.6; if (m.mk==="ボルボ") return 0.8; if (m.mk==="プジョー") return 0.75; return 1; }
+function modelWeight(m){ if (m.nm==="オロチ" || m.nm==="LFA") return 0.05; if (m.nm==="センチュリー") return 0.1; if (m.mk==="光岡") return 0.2; if (m.nm==="900") return 0.08; if (m.mk==="サーブ") return 0.15; if (m.mk==="いすゞ") return 0.12; if (m.nm==="RX-7") return 0.35; if (m.nm==="911 カレラ") return 0.4; if (m.nm==="Fタイプ" || m.nm==="GTO") return 0.5; if (m.nm==="RX-8" || m.nm==="ミラジーノ") return 0.6; if (m.nm==="パンダ") return 0.7; if (m.nm==="アイオニック5") return 0.8; if (m.nm==="NSX（NA1）") return 0.2; if (m.nm==="NSX（NC1）") return 0.1; if (m.nm==="MC20") return 0.08; if (m.nm==="DB11") return 0.15; if (m.nm==="ヴァンテージ" || m.nm==="ラピード") return 0.2; if (m.nm==="DBX") return 0.25; if (m.mk==="アストンマーティン") return 0.3; if (m.nm==="コルベット" || m.nm==="グラントゥーリズモ") return 0.35; if (m.mk==="シボレー" || m.mk==="ダッジ") return 0.45; if (m.nm==="ディスカバリー") return 0.5; if (m.mk==="マセラティ") return 0.55; if (m.mk==="ランドローバー") return 0.65; if (m.nm==="GT-R") return 0.22; if (m.nm==="シーマ") return 0.4; if (m.nm==="クラウンコンフォート") return 0.5; if (m.nm==="ローマ") return 0.12; if (m.nm==="488 GTB") return 0.15; if (m.nm==="ウラカン") return 0.18; if (m.nm==="ウルス") return 0.25; if (m.mk==="フェラーリ" || m.mk==="ランボルギーニ") return 0.2; if (m.mk==="テスラ") return 0.85; if (m.nm==="ラングラー") return 0.7; if (m.nm==="グランドチェロキー") return 0.55; if (m.mk==="ジープ") return 0.6; if (m.mk==="ボルボ") return 0.8; if (m.mk==="プジョー") return 0.75; if (m.nm==="シルビア") return 0.18; if (m.nm==="S2000") return 0.2; if (m.nm==="AZ-1") return 0.12; if (m.nm==="チェイサー") return 0.25; if (m.nm==="ソアラ") return 0.3; if (m.nm==="ビート") return 0.35; if (m.nm==="セリカ") return 0.4; if (m.nm==="ステージア") return 0.35; if (m.nm==="ディアマンテ") return 0.3; if (m.nm==="マークX") return 0.7; if (m.nm==="レガシィB4") return 0.6; if (m.nm==="キューブ") return 0.7; if (m.nm==="デリカミニ") return 0.55; if (m.nm==="サクラ") return 0.65; return 1; }
 function pickModelIdx(){ var tot=0,i,r; for (i=0;i<MODELS.length;i++) tot += modelWeight(MODELS[i]); r = Math.random()*tot; for (i=0;i<MODELS.length;i++){ r -= modelWeight(MODELS[i]); if (r<=0) return i; } return MODELS.length-1; }
 function bodyOf(c){ if (!c) return ""; if (c.body) return c.body; var m = MODELS[c.mi]; return (m && m.body) || c.cat || ""; }
 function fmtPrice(n){ // 整備費など小額は円単位まで正確に表示（万円丸めで同額に見える問題の対策）
@@ -579,11 +655,11 @@ function newGame(cfg){
     diff: cfg.diff, region: cfg.region, spec: cfg.spec,
     day: 1, cash: diff.cash, loan: 0,
     rep: 50, adPlan: 1,
-    inventory: [], sold: [], customers: [], staff: [], candidates: [],
+    inventory: [], sold: [], customers: [], loyal: [], staff: [], candidates: [],
     fac: { lot:0, workshop:0, studio:0, yard:0, lounge:0, showroom:0, store2:0 },
     market: {}, fuel: 172, economy: 1.0,
     fin: newFin(), finTotal: newFin(), monthHist: [],
-    news: [], ach: {}, stats: { soldCount:0, boughtCount:0, claims:0, negoWin:0, negoLose:0, tradeins:0, buybacks:0, auctions:0, bizDeals:0 },
+    news: [], ach: {}, stats: { soldCount:0, boughtCount:0, claims:0, negoWin:0, negoLose:0, tradeins:0, buybacks:0, auctions:0, bizDeals:0, repeatVisits:0, repeatSales:0 },
     auction: [], buyOffers: [], dealerCars: [], visitors: [],
     claims: [], reviews: [], repMonthStart: 50, buffs: { visitorDays:0, visitorMult:1 },
     dealerTrust: 0, monthReport: null, gameOver: false,
@@ -718,6 +794,9 @@ function updateRivals(){
 }
 function ensureV2Fields(){
   if (!G) return;
+  if (!Array.isArray(G.loyal)) G.loyal = [];
+  if (G.stats && typeof G.stats.repeatVisits !== "number") G.stats.repeatVisits = 0;
+  if (G.stats && typeof G.stats.repeatSales !== "number") G.stats.repeatSales = 0;
   if (!Array.isArray(G.reviews)) G.reviews = [];
   if (typeof G.repMonthStart !== "number") G.repMonthStart = (typeof G.rep === "number" ? G.rep : 50);
   if (G.stats && typeof G.stats.bizDeals !== "number") G.stats.bizDeals = 0;
@@ -966,6 +1045,8 @@ function unlock(id){
 }
 function checkAch(){
   var s = G.stats;
+  if ((s.repeatSales||0) >= 1) unlock("repeat1");
+  if ((s.repeatSales||0) >= 5) unlock("repeat5");
   if (s.soldCount >= 1) unlock("first_sale");
   if (s.soldCount >= 10) unlock("sales10");
   if (s.soldCount >= 50) unlock("sales50");
@@ -1230,6 +1311,66 @@ function bulkService(){
   });
 }
 
+/* ---------- リピーター（常連） ---------- */
+function scheduleLoyal(visitor, car, cashIn, satis){
+  if (!visitor || visitor.biz || !car) return;
+  if (!Array.isArray(G.loyal)) G.loyal = [];
+  var prob = satis >= 75 ? 0.9 : satis >= 60 ? 0.75 : satis >= 45 ? 0.5 : 0.22;
+  if (Math.random() > prob) return;
+  var interval = Math.round(clamp(ri(300, 720) - (satis - 50) * 2, 180, 720));
+  G.loyal.push({
+    id: uid("loy"), name: visitor.name, typeId: visitor.typeId || "eco", typeNm: visitor.type || "",
+    age: visitor.age || ri(30,50), job: visitor.job || "会社員", budget: visitor.budget || cashIn,
+    carMi: car.mi, carName: car.mk + " " + car.nm, carMk: car.mk, carNm: car.nm, carCat: car.cat,
+    carYear: car.year, carKm: car.km, carColor: car.color, carGrade: car.grade, carInspect: car.inspect,
+    carExt: car.ext, carInt: car.int, carMech: car.mech,
+    buyDay: G.day, price: cashIn, satis: satis, dueDay: G.day + interval,
+    repeatCount: visitor.repeatCount || 0, attempts: 0, done: false
+  });
+}
+function agedTradeCarFromLoyal(entry){
+  var elapsed = Math.max(0, G.day - entry.buyDay);
+  var extraKm = Math.round(elapsed * rnd(22, 35));
+  var km = Math.round(clamp((entry.carKm||60000) + extraKm, 5000, 280000)/100)*100;
+  var age = Math.max(1, 2026 - entry.carYear + Math.floor(elapsed/365));
+  var car = genCar(entry.carMi, {via:"下取り", age: age, km: km});
+  car.year = entry.carYear; car.km = km; car.color = entry.carColor || car.color; car.grade = entry.carGrade || car.grade;
+  var wear = clamp(elapsed/365 * rnd(4,9), 2, 28);
+  car.ext = Math.round(clamp((entry.carExt||70) - wear*rnd(0.5,1), 18, 92));
+  car.int = Math.round(clamp((entry.carInt||70) - wear*rnd(0.6,1.1), 18, 92));
+  car.mech = Math.round(clamp((entry.carMech||70) - wear*rnd(0.7,1.2), 15, 90));
+  car.inspect = Math.max(0, (entry.carInspect||6) - Math.floor(elapsed/30));
+  car.repair = false;
+  return car;
+}
+function makeRepeatVisitor(entry){
+  var elapsed = Math.max(0, G.day - entry.buyDay);
+  var nextTypeId = entry.typeId;
+  var job = entry.job;
+  if (entry.typeId === "first"){ nextTypeId = "eco"; job = "会社員（新社会人）"; }
+  var t = custTypeById(nextTypeId);
+  var age = (entry.age||30) + (elapsed >= 180 ? Math.max(1, Math.round(elapsed/365)) : Math.floor(elapsed/365));
+  var budgetBase = Math.max(entry.budget||0, entry.price||0);
+  var budget = Math.round(clamp(budgetBase * rnd(1.05, 1.4), t.budget[0]*10000, t.budget[1]*10000*1.55)/1000)*1000;
+  var wantCat = t.want ? pick(t.want) : null;
+  // 前の車からの自然なステップアップ／同系統の乗り換えを優先
+  var upgrade = {"軽自動車":["コンパクトカー","ハイブリッドカー","軽自動車"], "コンパクトカー":["ハイブリッドカー","SUV","ミニバン","コンパクトカー"], "ハイブリッドカー":["ハイブリッドカー","SUV","セダン"], "ミニバン":["ミニバン","SUV"], "SUV":["SUV","ミニバン"], "セダン":["セダン","高級車","SUV"], "スポーツカー":["スポーツカー"], "高級車":["高級車","輸入車"], "輸入車":["輸入車","高級車"], "商用車":["商用車","軽自動車"]};
+  if (entry.carCat && upgrade[entry.carCat] && Math.random()<0.6) wantCat = pick(upgrade[entry.carCat]);
+  if (wantCat && !catAffordable(wantCat, budget)) wantCat = t.want ? t.want[0] : entry.carCat;
+  var tradeCar = agedTradeCarFromLoyal(entry);
+  var yrs = (elapsed/365);
+  var yrsTxt = yrs >= 1 ? (Math.floor(yrs) + "年" + (Math.floor((elapsed%365)/30) ? Math.floor((elapsed%365)/30)+"か月" : "") + "ぶり") : (Math.floor(elapsed/30) + "か月ぶり");
+  return {
+    id: uid("vis"), name: entry.name, type: t.nm, typeId: nextTypeId,
+    age: age, job: job,
+    budget: budget, wantCat: wantCat, kmMax: t.kmMax, disc: Math.round(t.disc*0.65*100)/100,
+    desc: "以前 " + entry.carName + " を購入した常連さん（" + yrsTxt + "・前回満足度 " + entry.satis + "）。乗り換え希望で、下取りとセットの相談。",
+    carId: null, patience: 1,
+    isRepeat: true, loyalId: entry.id, repeatCount: (entry.repeatCount||0)+1,
+    prevCarName: entry.carName, prevBuyDay: entry.buyDay, prevSatis: entry.satis, elapsedDays: elapsed,
+    hasTrade: true, tradeCar: tradeCar
+  };
+}
 /* ---------- 来店客 ---------- */
 function genVisitors(){
   var region = REGIONS[G.region], diff = DIFFS[G.diff], spec = SPECIALTIES[G.spec];
@@ -1254,16 +1395,42 @@ function genVisitors(){
   base *= G.economy;
   var n = Math.max(0, Math.round(base + rnd(-1, 1.4)));
   n = Math.min(n, 6);
+  // 前日に来たリピーターが成約せず残っていたら、次回予定を少し先に延ばす（何度も来たら他店で買ったものとして終了）
+  if (Array.isArray(G.visitors) && Array.isArray(G.loyal)){
+    G.visitors.forEach(function(oldV){
+      if (!oldV.isRepeat || !oldV.loyalId) return;
+      G.loyal.forEach(function(le){
+        if (le.id === oldV.loyalId && !le.done){
+          le.attempts = (le.attempts||0)+1;
+          if (le.attempts >= 3) le.done = true;
+          else le.dueDay = G.day + ri(20, 60);
+        }
+      });
+    });
+  }
   G.visitors = [];
+  // リピーター：期限が来た常連を優先的に来店させる（1日最大2組、通常来店枠とは別）
+  if (Array.isArray(G.loyal)){
+    var dueList = G.loyal.filter(function(le){ return !le.done && le.dueDay <= G.day; }).slice(0, 2);
+    dueList.forEach(function(le){
+      var rv = makeRepeatVisitor(le);
+      G.visitors.push(rv);
+      if (G.stats) G.stats.repeatVisits = (G.stats.repeatVisits||0)+1;
+      addNews("常連さんの再来店", le.name + " が " + le.carName + " の乗り換えで再来店。前回購入から時間が経ち、下取り（" + rv.tradeCar.mk + " " + rv.tradeCar.nm + "／" + kmf(rv.tradeCar.km) + "）とセットの相談だ。常連は成約率が高く値引き交渉も穏やか。", "good");
+    });
+  }
   for (var i=0;i<n;i++){
     var t = pick(CUST_TYPES);
     var budget = Math.round(rnd(t.budget[0], t.budget[1]) * 10000 / 1000) * 1000;
     var wantCat = t.want ? pick(t.want) : null;
-    if (spec.cat && Math.random() < 0.3) wantCat = pick(spec.cat);
-    if (region.lux && Math.random() < 0.2) wantCat = pick(["高級車","輸入車"]);
-    if (region.fam && Math.random() < 0.2) wantCat = pick(["ミニバン","SUV"]);
+    // 店舗方針・地域の寄せは「その客層が買える範囲」でのみ効かせる（予算68万で高級車希望のようなズレを防ぐ）
+    if (spec.cat && Math.random() < 0.3){ var sc = pick(spec.cat); if (catAffordable(sc, budget) && (!t.want || t.want.indexOf(sc)>=0 || (t.tradeCats||[]).indexOf(sc)>=0 || budget >= (CAT_MIN_BUDGET[sc]||40)*10000)) wantCat = sc; }
+    if (region.lux && Math.random() < 0.2 && (t.id==="lux" || t.id==="collector" || budget >= 3000000)){ var lc = pick(["高級車","輸入車"]); if (catAffordable(lc, budget)) wantCat = lc; }
+    if (region.fam && Math.random() < 0.2 && (t.id==="family" || t.id==="price" || t.id==="eco" || t.id==="urgent")) wantCat = pick(["ミニバン","SUV"]);
+    if (wantCat && !catAffordable(wantCat, budget)) wantCat = t.want ? t.want[0] : null;
     G.visitors.push({
       id: uid("vis"), name: pick(CUST_NAMES) + "さん", type: t.nm, typeId: t.id,
+      age: t.ageR ? ri(t.ageR[0], t.ageR[1]) : ri(25,55), job: t.jobs ? pick(t.jobs) : "会社員",
       budget: budget, wantCat: wantCat, kmMax: t.kmMax, disc: t.disc, desc: t.desc,
       carId: null, patience: 1
     });
@@ -1278,11 +1445,14 @@ function genVisitors(){
     });
     v.carId = best && bs > 18 ? best.id : null;
   });
-  // 下取り希望：来店客の約55%は今の愛車を持ち込む（商談で3段階査定を提示できる）
+  // 下取り希望：客層ごとの確率・車種で生成する（学生の初購入はほぼ無し、主婦は軽／コンパクト／ミニバン、社長は高級／輸入…と噛み合わせる）
   G.visitors.forEach(function(v){
+    if (v.biz || v.isRepeat) return;
     if (v.hasTrade === undefined){
-      v.hasTrade = Math.random() < 0.55;
-      if (v.hasTrade) v.tradeCar = genCar(pickModelIdx(), { via:"下取り" });
+      var tt = custTypeById(v.typeId);
+      var prob = (tt && typeof tt.tradeProb === "number") ? tt.tradeProb : 0.5;
+      v.hasTrade = Math.random() < prob;
+      if (v.hasTrade) v.tradeCar = genTradeCarForVisitor(v);
     }
   });
   // 法人・事業者のニッチ客（タクシー会社／個人タクシー開業／教習所）が時々現れる
@@ -1303,9 +1473,12 @@ function bizTargets(v){
   return list;
 }
 function ensureTrade(v){
+  if (v.isRepeat) return; // リピーターの下取りは前回購入車そのもの（確定）
   if (v.hasTrade === undefined){
-    v.hasTrade = Math.random() < 0.55;
-    if (v.hasTrade) v.tradeCar = genCar(pickModelIdx(), { via:"下取り" });
+    var tt2 = custTypeById(v.typeId);
+    var prob2 = (tt2 && typeof tt2.tradeProb === "number") ? tt2.tradeProb : 0.5;
+    v.hasTrade = Math.random() < prob2;
+    if (v.hasTrade) v.tradeCar = genTradeCarForVisitor(v);
   }
 }
 function fitScore(v, car){
@@ -1320,6 +1493,7 @@ function fitScore(v, car){
   if (v.typeId === "lux") s += car.br * 3;
   var spec = SPECIALTIES[G.spec];
   if (spec.cat && spec.cat.indexOf(car.cat) >= 0) s += 6;
+  if (v.isRepeat) s += 7; // 常連は店への信頼分だけ合いやすい車に前向き
   return s;
 }
 
@@ -1331,6 +1505,7 @@ function negoChance(v, car, price){
   var p = fit * 0.8 - (priceRatio - 1) * 120 + (G.rep - 50) * 0.18 + staffSkill("sales", car.store || 1) * 0.14 + staffSkill("mgr", car.store || 1) * 0.05 + (G.fac.lounge ? 6 : 0);
   if (G.rivals && G.rivals.length) p += clamp((1 - rivalAvgAgg()) * 6, -3, 3);
   if (price <= v.budget) p += 8; else p -= 14;
+  if (v.isRepeat) p += 10 + Math.max(0, Math.round(((v.prevSatis||60)-50)*0.12)); // 常連ボーナス：前回満足度が高いほど決めやすい
   return clamp(Math.round(p), 2, 96);
 }
 function resolveNego(vId, action){
@@ -1344,7 +1519,7 @@ function resolveNego(vId, action){
   if (action === "disc10"){ price = Math.round(price * 0.90 / 1000) * 1000; label = "10%値引き"; }
   if (action === "option"){ price += 60000; extraRev = 60000; extraCost = 24000; label = "オプション付帯（コーティング＋用品）"; }
   if (TRADE_RATIOS[action]){
-    tradeCar = (v.tradeCar && v.hasTrade) ? v.tradeCar : genCar(pickModelIdx(), { via:"下取り" });
+    tradeCar = (v.tradeCar && v.hasTrade) ? v.tradeCar : genTradeCarForVisitor(v);
     var tv = Math.round(carValue(tradeCar, true) * TRADE_RATIOS[action] / 1000) * 1000;
     tradeCar._tradeValue = tv;
     price = car.askPrice; label = "下取り（" + (action === "trade-hi" ? "甘め査定 " : action === "trade-lo" ? "厳しめ査定 " : "標準査定 ") + man(tv) + "）";
@@ -1369,9 +1544,12 @@ function resolveNego(vId, action){
     toast("🎉 成約！ " + car.nm + " を " + man(price) + " で販売" + (label ? "（" + label + "）" : ""));
   } else {
     G.stats.negoLose++;
+    if (v.isRepeat && v.loyalId && Array.isArray(G.loyal)){
+      G.loyal.forEach(function(le){ if (le.id === v.loyalId && !le.done){ le.attempts = (le.attempts||0)+1; if (le.attempts >= 3) le.done = true; else le.dueDay = G.day + ri(20, 60); } });
+    }
     G.visitors = G.visitors.filter(function(x){ return x.id !== vId; });
     toast("商談はまとまりませんでした…（成約見込み " + p + "%）");
-    addNews("商談不成立", v.name + "（" + v.type + "）との " + car.nm + " の商談は不成立。" + (price > v.budget ? "予算オーバーが響いたようだ。" : "条件が折り合わなかった。"), "bad");
+    addNews("商談不成立", v.name + "（" + v.type + "）との " + car.nm + " の商談は不成立。" + (price > v.budget ? "予算オーバーが響いたようだ。" : "条件が折り合わなかった。") + (v.isRepeat ? "常連さんだっただけに残念だ。" : ""), "bad");
   }
   checkAch(); saveGame(); render();
 }
@@ -1392,8 +1570,15 @@ function sellCar(car, cashIn, visitor, viaNego){
   creditStaff("sales", "sold");
   var profit = cashIn - totalCost;
   var fair = clamp(1 - (cashIn / Math.max(carValue(car),1) - 1), 0.6, 1.15);
-  var satis = Math.round(clamp(45 + fair * 30 + car.quality * 18 + staffSkill("sales", car.store || 1) * 0.08 + rnd(-6, 8), 5, 100)); // 営業の接客品質が満足度に反映（口コミ・評判にも連動）
-  G.customers.unshift({ name: visitor ? visitor.name : "ネット経由の購入者", car: car.mk + " " + car.nm, day: G.day, price: cashIn, satis: satis, claim: false });
+  var satis = Math.round(clamp(45 + fair * 30 + car.quality * 18 + staffSkill("sales", car.store || 1) * 0.08 + rnd(-6, 8) + (visitor && visitor.isRepeat ? 4 : 0), 5, 100)); // 営業の接客品質が満足度に反映（口コミ・評判にも連動）
+  var isRepeatSale = !!(visitor && visitor.isRepeat);
+  if (isRepeatSale){
+    G.stats.repeatSales = (G.stats.repeatSales||0)+1;
+    if (Array.isArray(G.loyal) && visitor.loyalId) G.loyal.forEach(function(le){ if (le.id === visitor.loyalId) le.done = true; });
+  }
+  G.customers.unshift({ name: visitor ? visitor.name : "ネット経由の購入者", car: car.mk + " " + car.nm, day: G.day, price: cashIn, satis: satis, claim: false, mi: car.mi, typeId: visitor ? visitor.typeId : null, age: visitor ? visitor.age : null, job: visitor ? visitor.job : null, isRepeat: isRepeatSale, repeatCount: visitor ? (visitor.repeatCount||0) : 0 });
+  // リピーター予約：満足度が高いほど数年後（ゲーム内180〜720日後）に乗り換えで戻りやすい
+  if (visitor && !visitor.biz) scheduleLoyal(visitor, car, cashIn, satis);
   if (Math.random() < 0.55){
     var rst = satis >= 85 ? 5 : satis >= 70 ? 4 : satis >= 50 ? 3 : satis >= 35 ? 2 : 1;
     addReview(rst, visitor ? visitor.name : "購入者", car.mk + " " + car.nm);
@@ -1761,7 +1946,39 @@ var CAR_IMG = {
 "XC40":"assets/cars/125.webp",
 "V60":"assets/cars/126.webp",
 "208":"assets/cars/127.webp",
-"3008":"assets/cars/128.webp"
+"3008":"assets/cars/128.webp",
+"シエンタ":"assets/cars/129.webp",
+"ヴェルファイア":"assets/cars/130.webp",
+"ヤリスクロス":"assets/cars/131.webp",
+"マークX":"assets/cars/132.webp",
+"チェイサー":"assets/cars/133.webp",
+"セリカ":"assets/cars/134.webp",
+"ソアラ":"assets/cars/135.webp",
+"エルグランド":"assets/cars/136.webp",
+"キューブ":"assets/cars/137.webp",
+"シルビア":"assets/cars/138.webp",
+"ステージア":"assets/cars/139.webp",
+"サクラ":"assets/cars/140.webp",
+"オデッセイ":"assets/cars/141.webp",
+"ヴェゼル":"assets/cars/142.webp",
+"S2000":"assets/cars/143.webp",
+"ビート":"assets/cars/144.webp",
+"デリカD:5":"assets/cars/145.webp",
+"デリカミニ":"assets/cars/146.webp",
+"アウトランダー":"assets/cars/147.webp",
+"ディアマンテ":"assets/cars/148.webp",
+"ジムニー":"assets/cars/149.webp",
+"スペーシア":"assets/cars/150.webp",
+"ソリオ":"assets/cars/151.webp",
+"ロッキー":"assets/cars/152.webp",
+"アトレー":"assets/cars/153.webp",
+"レヴォーグ":"assets/cars/154.webp",
+"レガシィB4":"assets/cars/155.webp",
+"BRZ":"assets/cars/156.webp",
+"デミオ":"assets/cars/157.webp",
+"アテンザ":"assets/cars/158.webp",
+"AZ-1":"assets/cars/159.webp",
+"MAZDA3":"assets/cars/160.webp"
 };
 function carImg(car){
   var nm = car && car.nm ? car.nm : "";
@@ -1857,7 +2074,7 @@ function render(){
   else if (UI.view === "news") html += viewNews();
   else if (UI.view === "ach") html += viewAch();
   else if (UI.view === "set") html += viewSet();
-  html += '</main><footer class="note">車両価格・相場は実在車種の傾向を参考にしたゲーム用の推定値です。実在の取引価格とは異なります。セーブはこの端末のブラウザに自動保存されます。</footer>';
+  html += '</main><footer class="note">車両価格・相場は実在車種の傾向を参考にしたゲーム用の推定値です。実在の取引価格とは異なります。セーブはこの端末のブラウザに自動保存されます。</footer>' + (G.gameOver ? '' : SUPPORT_BOTTOM_HTML);
   app.innerHTML = html;
 }
 
@@ -1868,7 +2085,7 @@ function viewTitle(){
   var h = '<main style="padding-top:26px"><div class="hero"><h1>USED CAR EMPIRE</h1>' +
     '<p style="font-size:16px;font-weight:700;opacity:1">— 中古車王への道 —</p>' +
     '<p>小さな中古車販売店からスタートし、仕入れ・整備・商談・資金繰りを乗り越えて総資産1億円の「中古車王」を目指す経営シミュレーション。</p>' +
-    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p></div>';
+    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p></div>';
   if (sv) h += '<div class="card" style="margin-top:14px"><div class="row"><div><b>セーブデータがあります</b><div class="small muted">前回の経営状態から再開できます</div></div><span class="sp"></span>' +
     '<button class="btn acc" id="btn-continue">▶ つづきから始める</button>' +
     '<button class="btn dgr" id="btn-wipe">セーブを削除</button></div></div>';
@@ -1971,6 +2188,10 @@ function viewDash(){
     '<div class="small muted">緑＝売上、橙＝出費（原価・整備・広告・固定費・利息など）。当月は固定費を月末計上する前の速報です。詳しくは「財務」タブへ。</div></div></div>';
   // 来店客サマリー
   var vs = G.visitors.filter(function(v){ return v.carId; });
+  var pendingLoyalDash = (G.loyal||[]).filter(function(l){ return !l.done; });
+  var repeatToday = G.visitors.filter(function(v){ return v.isRepeat; });
+  if (repeatToday.length) h += '<div class="alertbox" style="margin-top:12px">🔁 <b>常連さんが再来店中です（' + repeatToday.length + '組）</b>：' + repeatToday.map(function(v){ return esc(v.name) + '（前回 ' + esc(v.prevCarName||'') + '）'; }).join('、') + ' ― 下取りとセットの乗り換え相談です。成約率は通常より高めです。</div>';
+  else if (pendingLoyalDash.length){ var nextL = pendingLoyalDash.slice().sort(function(a,b){ return a.dueDay-b.dueDay; })[0]; h += '<div class="card small" style="margin-top:12px">🔁 <b>常連客 ' + pendingLoyalDash.length + '人</b>が乗り換え時期を待っています。次は ' + esc(nextL.name) + '（' + esc(nextL.carName) + '）があと約' + Math.max(0, nextL.dueDay - G.day) + '日頃に再来店予定。詳しくは「実績・顧客」タブへ。</div>'; }
   h += '<h3 class="st">本日の来店客（' + G.visitors.length + '組）</h3>';
   if (!G.visitors.length) h += '<div class="card small muted">本日の来店はまだありません。「次の日へ」を押すと来店客・相場変動・イベントが発生します。広告プランや評判で来店数が変わります。</div>';
   else h += '<div class="grid g3">' + G.visitors.map(function(v){ return visitorCard(v, true); }).join("") + '</div>';
@@ -2022,12 +2243,14 @@ function visitorCard(v, compact){
     return hb + '</div>';
   }
   var car = v.carId ? findCar(v.carId) : null;
-  var h = '<div class="card"><div class="row"><b>' + esc(v.name) + '</b><span class="tag">' + esc(v.type) + '</span></div>' +
-    '<div class="small muted">' + esc(v.desc) + '</div>' +
+  var profLine = (v.age || v.job) ? '<div class="kv"><span>年齢・職業</span><b>' + (v.age ? v.age + '歳' : '') + (v.age && v.job ? '・' : '') + esc(v.job || '') + '</b></div>' : '';
+  var h = '<div class="card"><div class="row"><b>' + esc(v.name) + '</b><span class="tag">' + esc(v.type) + '</span>' + (v.isRepeat ? '<span class="tag good">🔁 常連・リピーター' + (v.repeatCount>1 ? '（' + v.repeatCount + '回目）' : '') + '</span>' : '') + '</div>' +
+    '<div class="small muted">' + esc(v.desc) + '</div>' + profLine +
+    (v.isRepeat && v.prevCarName ? '<div class="kv"><span>前回購入</span><b class="small">' + esc(v.prevCarName) + '（満足度 ' + (v.prevSatis||'-') + '）</b></div>' : '') +
     '<div class="kv"><span>予算</span><b class="num">' + man(v.budget) + '</b></div>' +
     '<div class="kv"><span>希望</span><b>' + (v.wantCat || "指定なし") + '</b></div>' +
     '<div class="kv"><span>許容走行</span><b class="num">' + kmf(v.kmMax) + 'まで</b></div>';
-  if (v.hasTrade && v.tradeCar) h += '<div class="small" style="margin-top:6px"><span class="tag">下取り希望</span> ' + esc(v.tradeCar.mk) + ' ' + esc(v.tradeCar.nm) + '（' + v.tradeCar.year + '年／' + kmf(v.tradeCar.km) + '）</div>';
+  if (v.hasTrade && v.tradeCar) h += '<div class="small" style="margin-top:6px"><span class="tag">' + (v.isRepeat ? '下取り（前回購入車）' : '下取り希望') + '</span> ' + esc(v.tradeCar.mk) + ' ' + esc(v.tradeCar.nm) + '（' + v.tradeCar.year + '年／' + kmf(v.tradeCar.km) + '）</div>';
   if (car) h += '<div class="small" style="margin-top:6px">注目車両：<b>' + esc(car.mk) + ' ' + esc(car.nm) + '</b>（' + man(car.askPrice) + '）</div>' +
     '<button class="btn acc sm" style="margin-top:8px" data-act="nego-open" data-id="' + v.id + '">商談する</button>';
   else h += '<div class="small muted" style="margin-top:6px">希望に合う在庫がありません</div>';
@@ -2161,7 +2384,7 @@ function viewNego(){
   var h = '<h2 class="vt">商談・販売 <small>本日の来店客 ' + G.visitors.length + '組｜営業スタッフ能力 ' + staffSkill("sales") + '</small></h2>';
   if (!G.visitors.length) h += '<div class="card muted">本日の来店客はいません。「次の日へ」で来店が発生します。広告プランの強化や評判アップで来店が増えます。</div>';
   else h += '<div class="grid g3">' + G.visitors.map(function(v){ return visitorCard(v); }).join("") + '</div>';
-  h += '<h3 class="st">販売のコツ</h3><div class="card small">価格が相場より高いほど成約率は下がります。値引きは確実性を上げますが利益を削ります。下取りは在庫を増やしつつ成約率を上げる手段、オプション付帯は単価アップの手段です。顧客タイプ（予算・希望カテゴリ・許容走行距離）と車両の適合度が成約を左右します。</div>';
+  h += '<h3 class="st">販売のコツ</h3><div class="card small">価格が相場より高いほど成約率は下がります。値引きは確実性を上げますが利益を削ります。下取りは在庫を増やしつつ成約率を上げる手段、オプション付帯は単価アップの手段です。顧客タイプ（年齢・職業・予算・希望カテゴリ・許容走行距離）と車両の適合度が成約を左右します。下取り車も客層に合った車が持ち込まれます（例：大学生の初購入は下取りなし、主婦は軽・コンパクト・ミニバン、社長は高級・輸入車）。満足度の高い販売をすると、その客が数年後に前回購入車の下取りとセットで戻ってくる「常連・リピーター」になります。</div>';
   return h;
 }
 
@@ -2334,8 +2557,8 @@ function openNego(vId){
   ensureTrade(v);
   var car = v.carId ? findCar(v.carId) : null;
   var stockOpts = G.inventory.filter(function(c){ return c.status === "stock"; });
-  var h = '<h3>商談：' + esc(v.name) + '（' + esc(v.type) + '）</h3>' +
-    '<div class="small muted">' + esc(v.desc) + '｜予算 ' + man(v.budget) + '｜希望 ' + (v.wantCat || "指定なし") + '｜許容走行 ' + kmf(v.kmMax) + '</div>';
+  var h = '<h3>商談：' + esc(v.name) + '（' + esc(v.type) + '）' + (v.isRepeat ? ' <span class="tag good">🔁 常連・リピーター</span>' : '') + '</h3>' +
+    '<div class="small muted">' + esc(v.desc) + '｜' + (v.age ? v.age + '歳・' : '') + esc(v.job || '') + '｜予算 ' + man(v.budget) + '｜希望 ' + (v.wantCat || "指定なし") + '｜許容走行 ' + kmf(v.kmMax) + (v.isRepeat ? '<br>前回購入：' + esc(v.prevCarName || '') + '（満足度 ' + (v.prevSatis||'-') + '）― 常連ボーナスで成約見込が上がり、値引き交渉も穏やかです。下取り車は前回買った車そのものです。' : '') + '</div>';
   h += '<div class="field"><label>提案する車両（別の在庫車への切り替えも可能）</label><select id="nego-car">' +
     stockOpts.map(function(c){ return '<option value="' + c.id + '"' + (car && c.id === car.id ? " selected" : "") + '>' + esc(c.mk) + ' ' + esc(c.nm) + '（' + c.year + '年／' + kmf(c.km) + '／' + man(c.askPrice) + '）</option>'; }).join("") + '</select></div>';
   if (car){
@@ -2349,7 +2572,7 @@ function openNego(vId){
       '<button class="btn dgr" data-act="nego-end" data-id="' + v.id + '">商談を終了する</button></div>';
     if (v.hasTrade && v.tradeCar){
       var tc = v.tradeCar, tval = carValue(tc, true);
-      h += '<h3 class="st">🔄 下取り査定（お客様の現在の愛車）</h3><div class="card" style="box-shadow:none">' +
+      h += '<h3 class="st">🔄 下取り査定（' + (v.isRepeat ? '前回購入車＝お客様の現在の愛車' : 'お客様の現在の愛車') + '）</h3><div class="card" style="box-shadow:none">' +
         '<div class="row"><b>' + esc(tc.mk) + ' ' + esc(tc.nm) + '</b><span class="tag">' + esc(tc.grade) + '</span><span>' + tc.year + '年式</span><span>' + kmf(tc.km) + '</span><span>' + esc(tc.color) + '</span><span>再販相場 約' + man(tval) + '</span></div>' +
         condHtml(tc) + insightHtml(tc) +
         '<div class="small muted" style="margin-top:4px">査定額が高いほど成約率は上がりますが、下取り差損で利益は薄くなります。見抜けなかった不具合は入庫後に判明し、そのまま売ると販売後のクレームにつながることがあります。</div>' +
@@ -2573,9 +2796,14 @@ function viewAch(){
   h += '<h3 class="st">経営統計</h3><div class="grid g4">' +
     kpi("累計販売台数", s.soldCount + "台", "") + kpi("累計仕入台数", s.boughtCount + "台", "") +
     kpi("商談成績", s.negoWin + "勝 " + s.negoLose + "敗", "成約率 " + negoRate() + "%") +
+    kpi("リピーター", (s.repeatSales||0) + "件成約", "再来店 " + (s.repeatVisits||0) + "回／予約中 " + (G.loyal ? G.loyal.filter(function(l){ return !l.done; }).length : 0) + "人") +
     kpi("クレーム対応", s.claims + "件", "買取 " + s.buybacks + "件／下取り " + s.tradeins + "件／落札 " + s.auctions + "件") + '</div>';
+  var pendingLoyal = (G.loyal||[]).filter(function(l){ return !l.done; }).slice().sort(function(a,b){ return a.dueDay-b.dueDay; });
+  h += '<h3 class="st">🔁 常連客（リピーター予約）</h3><div class="card">' +
+    (pendingLoyal.length ? pendingLoyal.slice(0,10).map(function(l){ var left = l.dueDay - G.day; return '<div class="kv"><span>' + esc(l.name) + '（前回 ' + esc(l.carName) + '／満足度 ' + l.satis + '）</span><b class="small">' + (left<=0 ? '再来店中／予定日到来' : 'あと約' + left + '日で乗り換え時期（' + dateStr(l.dueDay) + '頃）') + '</b></div>'; }).join("") : '<div class="small muted">まだ常連予約はありません。満足度の高い販売をすると、そのお客様が数年後（ゲーム内180〜720日後）に前回購入車の下取りとセットで戻ってくることがあります。</div>') +
+    '<div class="small muted" style="margin-top:6px">常連は成約率が高く、値引き交渉も穏やかです。下取り車は前回買った車が走行距離・経年分だけ歳を取った姿で入ってきます。成約するたびに次の乗り換えも予約され、常連の輪が広がります。</div></div>';
   h += '<h3 class="st">顧客リスト（購入者）</h3><div class="card scrollx"><table class="tbl"><tr><th>購入者</th><th>車両</th><th>購入日</th><th class="r">価格</th><th class="r">満足度</th></tr>' +
-    (G.customers.map(function(c){ return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.car) + '</td><td>' + dateStr(c.day) + '</td><td class="r num">' + man(c.price) + '</td><td class="r">' + c.satis + (c.satis >= 75 ? ' <span class="tag good">リピート期待</span>' : '') + '</td></tr>'; }).join("") || '<tr><td colspan="5" class="muted">まだ顧客がいません</td></tr>') + '</table></div>';
+    (G.customers.map(function(c){ return '<tr><td>' + esc(c.name) + (c.isRepeat ? ' <span class="tag good">常連</span>' : '') + (c.age ? '<div class="tiny muted">' + c.age + '歳・' + esc(c.job||'') + '</div>' : '') + '</td><td>' + esc(c.car) + '</td><td>' + dateStr(c.day) + '</td><td class="r num">' + man(c.price) + '</td><td class="r">' + c.satis + (c.satis >= 75 ? ' <span class="tag good">リピート期待</span>' : '') + '</td></tr>'; }).join("") || '<tr><td colspan="5" class="muted">まだ顧客がいません</td></tr>') + '</table></div>';
   return h;
 }
 
@@ -2595,7 +2823,8 @@ function viewSet(){
     '<p><b>1. 仕入れ</b>：オークションは安いが不確定、買取は交渉次第、業者間は確実だが割高。相場より安く仕入れるのが利益の源泉です。</p>' +
     '<p><b>2. 商品化</b>：整備は費用がかかりますが、販売価格・成約率・顧客満足度が上がり、クレームが減ります。同じ車に複数の整備を同時に発注でき、それぞれ並行して進んで個別に完了します（進行中と同じ項目は重複発注できません）。整備しすぎると赤字になる車もあります。</p>' +
     '<p><b>3. 価格設定</b>：相場の前後が基本。高すぎると在庫が滞留し保管費と値下がりで蝕まれます。</p>' +
-    '<p><b>4. 商談</b>：顧客の予算と希望に合う車を提案。値引き・下取り・オプションの使い分けが腕の見せ所です。</p>' +
+    '<p><b>4. 商談</b>：顧客の年齢・職業・予算と希望に合う車を提案。値引き・下取り・オプションの使い分けが腕の見せ所です。来店客の下取り車は客層に合わせて生成されます（大学生の初購入はほぼ下取りなし、主婦は軽／コンパクト／ミニバン、社長は高級／輸入車など）。</p>' +
+    '<p><b>4-2. 常連・リピーター</b>：満足度の高い販売をすると、そのお客様が数年後（ゲーム内180〜720日後）に乗り換えで再来店します。下取り車は前回買った車そのもの（走行距離と状態は経年分変化）、予算は前回より少し上、成約率は高めで値引き交渉も穏やかです。成約するたびに次の乗り換えも予約されます。予約状況は「実績・顧客」タブで確認できます。</p>' +
     '<p><b>5. 資金繰り</b>：月末に家賃・給料・利息が一括で引かれます。現金がマイナスで月を越えると倒産します。</p>' +
     '<p><b>6. 成長</b>：利益で設備投資（展示場・整備工場・第2店舗）と採用を進め、総資産1億円の「中古車王」を目指しましょう。従業員は月1回の🎓研修（有料）で能力を+3育成できます。特に査定スタッフは目利きLv（能力25／45／65で上昇）が上がると、仕入れ・買取・下取りの場面で修復歴や隠れ不具合、クレームリスクまで見抜けるようになります。</p>' +
     '<p><b>7. </b>店舗展開・ライバル：第2店舗を開設すると店舗ごとに在庫・従業員・売上を管理でき、在庫画面や従業員画面で店舗を切り替えます。近隣のライバル店の動向はダッシュボードと月次レポートで確認でき、攻勢には広告強化と価格見直しで対抗できます。</p></div></div>';
@@ -2675,7 +2904,7 @@ document.addEventListener("click", function(e){
   else if (act === "biz-do"){ resolveBiz(id); }
   else if (act === "biz-to-nego"){ var bv2 = null; G.visitors.forEach(function(x){ if (x.id === id) bv2 = x; }); if (bv2){ bv2.biz = false; bv2.kind = null; var bb = null, bs2 = -1; G.inventory.forEach(function(c){ if (c.status !== "stock") return; var s2 = fitScore(bv2, c); if (s2 > bs2){ bs2 = s2; bb = c; } }); bv2.carId = bb ? bb.id : null; openNego(id); } }
   else if (act === "nego-do"){ resolveNego(id, b.getAttribute("data-mode")); }
-  else if (act === "nego-end"){ G.visitors = G.visitors.filter(function(x){ return x.id !== id; }); closeModal(); saveGame(); render(); }
+  else if (act === "nego-end"){ var nv = null; G.visitors.forEach(function(x){ if (x.id === id) nv = x; }); if (nv && nv.isRepeat && nv.loyalId && Array.isArray(G.loyal)){ G.loyal.forEach(function(le){ if (le.id === nv.loyalId && !le.done){ le.attempts = (le.attempts||0)+1; if (le.attempts >= 3) le.done = true; else le.dueDay = G.day + ri(20, 60); } }); } G.visitors = G.visitors.filter(function(x){ return x.id !== id; }); closeModal(); saveGame(); render(); }
   else if (act === "nego-assign"){ var sel = document.getElementById("nego-car"); if (sel){ G.visitors.forEach(function(x){ if (x.id === id) x.carId = sel.value; }); openNego(id); } }
   else if (act === "claim"){ resolveClaim(id, b.getAttribute("data-mode")); }
   else if (act === "claim-goto"){ gotoClaims(); }
