@@ -643,7 +643,7 @@ function rankName(nw){
 
 /* ---------- ゲーム状態 ---------- */
 var G = null;
-var UI = { view:"dash", carId:null, sortStock:"days", negoId:null, started:false, store:1, stockStore:0 };
+var UI = { view:"dash", carId:null, sortStock:"days", negoId:null, started:false, store:1, stockStore:0, negoPrice:"ask", negoTrade:"none", negoFor:null };
 
 function newFin(){ return { sales:0, cogs:0, service:0, ads:0, transport:0, warranty:0, fixed:0, interest:0, fees:0 }; }
 function newGame(cfg){
@@ -1508,29 +1508,24 @@ function negoChance(v, car, price){
   if (v.isRepeat) p += 10 + Math.max(0, Math.round(((v.prevSatis||60)-50)*0.12)); // 常連ボーナス：前回満足度が高いほど決めやすい
   return clamp(Math.round(p), 2, 96);
 }
-function resolveNego(vId, action){
+function resolveNego(vId, priceMode, tradeMode){
   var v = null;
   G.visitors.forEach(function(x){ if (x.id === vId) v = x; });
   if (!v) return;
   var car = findCar(v.carId);
   if (!car){ toast("その車両はすでに売却済みです"); G.visitors = G.visitors.filter(function(x){ return x.id !== vId; }); render(); return; }
-  var price = car.askPrice, extraRev = 0, extraCost = 0, tradeCar = null, label = "";
-  if (action === "disc5"){ price = Math.round(price * 0.95 / 1000) * 1000; label = "5%値引き"; }
-  if (action === "disc10"){ price = Math.round(price * 0.90 / 1000) * 1000; label = "10%値引き"; }
-  if (action === "option"){ price += 60000; extraRev = 60000; extraCost = 24000; label = "オプション付帯（コーティング＋用品）"; }
-  if (TRADE_RATIOS[action]){
+  var tradeCar = null;
+  if (tradeMode && TRADE_RATIOS[tradeMode]){
     tradeCar = (v.tradeCar && v.hasTrade) ? v.tradeCar : genTradeCarForVisitor(v);
-    var tv = Math.round(carValue(tradeCar, true) * TRADE_RATIOS[action] / 1000) * 1000;
-    tradeCar._tradeValue = tv;
-    price = car.askPrice; label = "下取り（" + (action === "trade-hi" ? "甘め査定 " : action === "trade-lo" ? "厳しめ査定 " : "標準査定 ") + man(tv) + "）";
   }
-  var p = negoChance(v, car, price) + (action === "disc5" ? 10 : action === "disc10" ? 20 : TRADE_RATIOS[action] ? TRADE_BONUS[action] : action === "option" ? 5 : 0);
-  p = clamp(p, 2, 97);
+  var calc = negoCalc(v, car, priceMode, tradeMode, tradeCar);
+  var price = calc.price, extraCost = calc.extraCost, label = calc.label, p = calc.chance;
   var win = Math.random() * 100 < p;
   closeModal();
   if (win){
     var cashIn = price;
     if (tradeCar){
+      tradeCar._tradeValue = calc.tv;
       cashIn = Math.max(0, price - tradeCar._tradeValue);
       tradeCar.store = car.store || 1; tradeCar.via = "下取り";
       tradeCar.cost = tradeCar._tradeValue; delete tradeCar._tradeValue;
@@ -1538,7 +1533,7 @@ function resolveNego(vId, action){
       if (G.inventory.length < stockCap() + 1) G.inventory.push(tradeCar);
       G.stats.tradeins++; unlock("tradein1"); growAppr(1);
     }
-    sellCar(car, cashIn, v, action);
+    sellCar(car, cashIn, v, priceMode);
     if (extraCost){ G.cash -= extraCost; addFin("service", extraCost); }
     G.stats.negoWin++; G.tutorial.sale = true;
     toast("🎉 成約！ " + car.nm + " を " + man(price) + " で販売" + (label ? "（" + label + "）" : ""));
@@ -2085,7 +2080,7 @@ function viewTitle(){
   var h = '<main style="padding-top:26px"><div class="hero"><h1>USED CAR EMPIRE</h1>' +
     '<p style="font-size:16px;font-weight:700;opacity:1">— 中古車王への道 —</p>' +
     '<p>小さな中古車販売店からスタートし、仕入れ・整備・商談・資金繰りを乗り越えて総資産1億円の「中古車王」を目指す経営シミュレーション。</p>' +
-    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p></div>';
+    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p><p style="opacity:1"><b>Ver 1.5</b>：商談で価格条件（値引き・オプション付帯）と下取り査定を組み合わせて提案できるように改善。条件を選ぶと成約見込と実質利益見込がその場で更新され、「この条件で提案する」で商談を実行します。</p></div>';
   if (sv) h += '<div class="card" style="margin-top:14px"><div class="row"><div><b>セーブデータがあります</b><div class="small muted">前回の経営状態から再開できます</div></div><span class="sp"></span>' +
     '<button class="btn acc" id="btn-continue">▶ つづきから始める</button>' +
     '<button class="btn dgr" id="btn-wipe">セーブを削除</button></div></div>';
@@ -2456,31 +2451,34 @@ function openCarDetail(id){
 }
 
 /* ---------- 商談モーダル ---------- */
-/* その選択肢で成約した場合の利益表示（sellCar／resolveNegoの実際の計上と一致させる：利益＝売上−（仕入価格＋整備費累計）） */
+/* 下取り査定の段階ごとの比率と成約見込ボーナス（価格条件と組み合わせて使う） */
 var TRADE_RATIOS = { "trade-hi": 0.85, "trade-std": 0.72, "trade-lo": 0.58, "tradein": 0.72 };
 var TRADE_BONUS = { "trade-hi": 20, "trade-std": 12, "trade-lo": 4, "tradein": 12 };
-function tradeBtnHtml(v, car, p0, mode, label, tval){
-  var tv = Math.round(tval * TRADE_RATIOS[mode] / 1000) * 1000;
-  var total = car.cost + car.serviceCost;
-  var profit = (car.askPrice - total) - (tv - tval); // 販売粗利 − 下取り差損（下取り車を相場で再販できる前提の見込）
-  return '<button class="btn" data-act="nego-do" data-id="' + v.id + '" data-mode="' + mode + '"><b>' + label + '</b><br>下取り額 ' + man(tv) + '｜成約見込 ' + clamp(p0 + TRADE_BONUS[mode], 2, 97) + '%<br><span class="small ' + (profit >= 0 ? "pos" : "neg2") + '">実質利益見込 ' + (profit >= 0 ? "+" : "") + man(profit) + '</span></button>';
-}
-function negoProfitHtml(car, mode){
-  var total = car.cost + car.serviceCost;
-  var price = car.askPrice;
-  if (mode === "disc5") price = Math.round(price * 0.95 / 1000) * 1000;
-  if (mode === "disc10") price = Math.round(price * 0.90 / 1000) * 1000;
-  if (mode === "tradein"){
-    var p0 = price - total, r0 = price > 0 ? p0 / price * 100 : 0;
-    return '<br><span class="small" style="color:var(--muted)">下取りは査定額の3段階（甘め／標準／厳しめ）から選べます。下取り車は在庫に入庫します</span>';
+/* 価格条件×下取りの組み合わせ計算（モーダルの見込表示と resolveNego の実行で共用し、表示と結果を一致させる）
+   販売価格は価格条件に従い、下取り額は査定段階の比率で決まる。現金収入＝販売価格−下取り額。
+   成約見込＝最終販売価格で計算した基礎確率＋値引き/オプション/下取りの各ボーナス（2〜97%に収める）。
+   実質利益見込＝販売価格−原価（仕入＋整備累計）−オプション原価−下取り差損（下取り額−下取り車の相場。再販で回収できる前提） */
+function negoCalc(v, car, priceMode, tradeMode, tradeCar){
+  var price = car.askPrice, extraCost = 0, bonus = 0, plabel = "";
+  if (priceMode === "disc5"){ price = Math.round(price * 0.95 / 1000) * 1000; bonus += 10; plabel = "5%値引き"; }
+  else if (priceMode === "disc10"){ price = Math.round(price * 0.90 / 1000) * 1000; bonus += 20; plabel = "10%値引き"; }
+  else if (priceMode === "option"){ price += 60000; extraCost = 24000; bonus += 5; plabel = "オプション付帯（コーティング＋用品）"; }
+  var tv = 0, tval = 0, tlabel = "";
+  if (tradeMode && TRADE_RATIOS[tradeMode] && tradeCar){
+    tval = carValue(tradeCar, true);
+    tv = Math.round(tval * TRADE_RATIOS[tradeMode] / 1000) * 1000;
+    bonus += TRADE_BONUS[tradeMode];
+    tlabel = "下取り（" + (tradeMode === "trade-hi" ? "甘め査定 " : tradeMode === "trade-lo" ? "厳しめ査定 " : "標準査定 ") + man(tv) + "）";
   }
-  var extra = mode === "option" ? 60000 : 0;      // オプション付帯の上乗せ売上
-  var extraCost = mode === "option" ? 24000 : 0;  // オプション原価（実際に計上される費用）
-  var rev = price + extra;
-  var profit = rev - total - extraCost;
-  var rate = rev > 0 ? profit / rev * 100 : 0;
-  var cls = profit < 0 ? "neg2" : "pos";
-  return '<br><span class="small ' + cls + '">利益 ' + (profit >= 0 ? "+" : "") + yen(profit) + '（利益率 ' + rate.toFixed(1) + '%）' + (profit < 0 ? ' ⚠️赤字になります' : '') + '</span>';
+  var chance = clamp(negoChance(v, car, price) + bonus, 2, 97);
+  var total = car.cost + car.serviceCost;
+  var profit = price - total - extraCost - (tv ? tv - tval : 0);
+  var label = plabel && tlabel ? plabel + "＋" + tlabel : (plabel || tlabel);
+  return { price: price, extraCost: extraCost, tv: tv, tval: tval, chance: chance, profit: profit, label: label };
+}
+/* 商談モーダルの条件選択ボタン（選択中は pri 色＋✓） */
+function negoSelBtn(v, act, mode, on, label, sub){
+  return '<button class="btn' + (on ? " pri" : "") + '" data-act="' + act + '" data-id="' + v.id + '" data-mode="' + mode + '"><b>' + (on ? "✓ " : "") + label + '</b>' + (sub ? '<br><span class="small">' + sub + '</span>' : '') + '</button>';
 }
 function bizOfferFor(v, cars){
   // 提示額と成約見込：会社まとめ買いは台数単価を少し割り引く／個人タクシーは予算連動／教習所はほぼ定価
@@ -2562,26 +2560,43 @@ function openNego(vId){
   h += '<div class="field"><label>提案する車両（別の在庫車への切り替えも可能）</label><select id="nego-car">' +
     stockOpts.map(function(c){ return '<option value="' + c.id + '"' + (car && c.id === car.id ? " selected" : "") + '>' + esc(c.mk) + ' ' + esc(c.nm) + '（' + c.year + '年／' + kmf(c.km) + '／' + man(c.askPrice) + '）</option>'; }).join("") + '</select></div>';
   if (car){
-    var p0 = negoChance(v, car, car.askPrice);
+    if (UI.negoFor !== v.id){ UI.negoFor = v.id; UI.negoPrice = "ask"; UI.negoTrade = "none"; }
+    var pm = UI.negoPrice, hasT = !!(v.hasTrade && v.tradeCar);
+    var tm = hasT ? UI.negoTrade : "none";
+    var calc = negoCalc(v, car, pm, tm, hasT ? v.tradeCar : null);
+    var pAsk = car.askPrice, pD5 = Math.round(pAsk * 0.95 / 1000) * 1000, pD10 = Math.round(pAsk * 0.90 / 1000) * 1000;
     h += '<div id="nego-detail">' + negoDetailHtml(v, car) + '</div>';
-    h += '<div class="grid g2" style="margin-top:10px">' +
-      '<button class="btn pri" data-act="nego-do" data-id="' + v.id + '" data-mode="ask">提示価格で勝負（成約見込 ' + p0 + '%）' + negoProfitHtml(car, "ask") + '</button>' +
-      '<button class="btn" data-act="nego-do" data-id="' + v.id + '" data-mode="disc5">5%値引き（見込 ' + clamp(p0+10,2,97) + '%）' + negoProfitHtml(car, "disc5") + '</button>' +
-      '<button class="btn" data-act="nego-do" data-id="' + v.id + '" data-mode="disc10">10%値引き（見込 ' + clamp(p0+20,2,97) + '%）' + negoProfitHtml(car, "disc10") + '</button>' +
-      '<button class="btn" data-act="nego-do" data-id="' + v.id + '" data-mode="option">オプション付帯＋6万円（見込 ' + clamp(p0+5,2,97) + '%）' + negoProfitHtml(car, "option") + '</button>' +
-      '<button class="btn dgr" data-act="nego-end" data-id="' + v.id + '">商談を終了する</button></div>';
-    if (v.hasTrade && v.tradeCar){
+    h += '<h3 class="st">💴 価格条件</h3><div class="grid g2">' +
+      negoSelBtn(v, "nego-price", "ask", pm === "ask", "提示価格で勝負", "販売価格 " + man(pAsk)) +
+      negoSelBtn(v, "nego-price", "disc5", pm === "disc5", "5%値引き", "販売価格 " + man(pD5) + "｜成約見込ボーナス +10") +
+      negoSelBtn(v, "nego-price", "disc10", pm === "disc10", "10%値引き", "販売価格 " + man(pD10) + "｜成約見込ボーナス +20") +
+      negoSelBtn(v, "nego-price", "option", pm === "option", "オプション付帯＋6万円", "販売価格 " + man(pAsk + 60000) + "（原価2.4万円）｜成約見込ボーナス +5") +
+      '</div>';
+    if (hasT){
       var tc = v.tradeCar, tval = carValue(tc, true);
+      var tvOf = function(m){ return Math.round(tval * TRADE_RATIOS[m] / 1000) * 1000; };
       h += '<h3 class="st">🔄 下取り査定（' + (v.isRepeat ? '前回購入車＝お客様の現在の愛車' : 'お客様の現在の愛車') + '）</h3><div class="card" style="box-shadow:none">' +
         '<div class="row"><b>' + esc(tc.mk) + ' ' + esc(tc.nm) + '</b><span class="tag">' + esc(tc.grade) + '</span><span>' + tc.year + '年式</span><span>' + kmf(tc.km) + '</span><span>' + esc(tc.color) + '</span><span>再販相場 約' + man(tval) + '</span></div>' +
         condHtml(tc) + insightHtml(tc) +
         '<div class="small muted" style="margin-top:4px">査定額が高いほど成約率は上がりますが、下取り差損で利益は薄くなります。見抜けなかった不具合は入庫後に判明し、そのまま売ると販売後のクレームにつながることがあります。</div>' +
-        '<div class="grid g3" style="margin-top:8px">' +
-        tradeBtnHtml(v, car, p0, "trade-hi", "甘め査定（相場の85%）", tval) +
-        tradeBtnHtml(v, car, p0, "trade-std", "標準査定（相場の72%）", tval) +
-        tradeBtnHtml(v, car, p0, "trade-lo", "厳しめ査定（相場の58%）", tval) +
+        '<div class="grid g2" style="margin-top:8px">' +
+        negoSelBtn(v, "nego-trade", "none", tm === "none", "下取りなし", "下取り車は引き取りません") +
+        negoSelBtn(v, "nego-trade", "trade-hi", tm === "trade-hi", "甘め査定（相場の85%）", "下取り額 " + man(tvOf("trade-hi")) + "｜成約見込ボーナス +20") +
+        negoSelBtn(v, "nego-trade", "trade-std", tm === "trade-std", "標準査定（相場の72%）", "下取り額 " + man(tvOf("trade-std")) + "｜成約見込ボーナス +12") +
+        negoSelBtn(v, "nego-trade", "trade-lo", tm === "trade-lo", "厳しめ査定（相場の58%）", "下取り額 " + man(tvOf("trade-lo")) + "｜成約見込ボーナス +4") +
         '</div></div>';
     }
+    h += '<div class="card" style="box-shadow:none;margin-top:12px"><b>📋 提案内容のまとめ</b>' +
+      '<div class="kv" style="margin-top:6px"><span>条件</span><b>' + (calc.label || "提示価格（追加条件なし）") + '</b></div>' +
+      '<div class="kv"><span>販売価格</span><b class="num">' + man(calc.price) + '</b></div>' +
+      (calc.tv ? '<div class="kv"><span>下取り額（差し引き）</span><b class="num">−' + man(calc.tv) + '</b></div>' +
+        '<div class="kv"><span>現金収入</span><b class="num">' + man(Math.max(0, calc.price - calc.tv)) + '</b></div>' : '') +
+      '<div class="kv"><span>成約見込</span><b>' + calc.chance + '%</b></div>' +
+      '<div class="kv"><span>実質利益見込</span><b class="' + (calc.profit >= 0 ? "pos" : "neg2") + '">' + (calc.profit >= 0 ? "+" : "") + man(calc.profit) + '</b></div>' +
+      (calc.tv ? '<div class="small muted" style="margin-top:4px">下取り車は成約すると在庫に入庫します（利益見込は下取り車を相場で再販できる前提の見込です）</div>' : '') +
+      '</div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn pri" data-act="nego-confirm" data-id="' + v.id + '">この条件で提案する（成約見込 ' + calc.chance + '%）</button>' +
+      '<button class="btn dgr" data-act="nego-end" data-id="' + v.id + '">商談を終了する</button></div>';
   } else {
     h += '<div class="alertbox">このお客様の希望に合う在庫車がありません。上のリストから車両を選んで「この車で提案」を押してください。</div>' +
       '<div class="row" style="margin-top:10px"><button class="btn pri" data-act="nego-assign" data-id="' + v.id + '">選んだ車で提案する</button><button class="btn" data-act="close-modal">閉じる</button></div>';
@@ -2899,11 +2914,13 @@ document.addEventListener("click", function(e){
   else if (act === "service"){ orderService(id, b.getAttribute("data-job"), parseInt(b.getAttribute("data-q"),10)); var c = findCar(id); if (c) openCarDetail(id); }
   else if (act === "set-price"){ var pi = document.getElementById("price-in"); if (pi){ setPrice(id, parseFloat(pi.value) * 10000); openCarDetail(id); toast("販売価格を設定しました"); } }
   else if (act === "set-price-suggest"){ var cc = findCar(id); if (cc){ setPrice(id, suggestPrice(cc)); openCarDetail(id); } }
-  else if (act === "nego-open"){ openNego(id); }
+  else if (act === "nego-open"){ UI.negoFor = null; openNego(id); }
   else if (act === "biz-open"){ openBizNego(id); }
   else if (act === "biz-do"){ resolveBiz(id); }
-  else if (act === "biz-to-nego"){ var bv2 = null; G.visitors.forEach(function(x){ if (x.id === id) bv2 = x; }); if (bv2){ bv2.biz = false; bv2.kind = null; var bb = null, bs2 = -1; G.inventory.forEach(function(c){ if (c.status !== "stock") return; var s2 = fitScore(bv2, c); if (s2 > bs2){ bs2 = s2; bb = c; } }); bv2.carId = bb ? bb.id : null; openNego(id); } }
-  else if (act === "nego-do"){ resolveNego(id, b.getAttribute("data-mode")); }
+  else if (act === "biz-to-nego"){ var bv2 = null; G.visitors.forEach(function(x){ if (x.id === id) bv2 = x; }); if (bv2){ bv2.biz = false; bv2.kind = null; var bb = null, bs2 = -1; G.inventory.forEach(function(c){ if (c.status !== "stock") return; var s2 = fitScore(bv2, c); if (s2 > bs2){ bs2 = s2; bb = c; } }); bv2.carId = bb ? bb.id : null; UI.negoFor = null; openNego(id); } }
+  else if (act === "nego-price"){ UI.negoPrice = b.getAttribute("data-mode"); openNego(id); }
+  else if (act === "nego-trade"){ UI.negoTrade = b.getAttribute("data-mode"); openNego(id); }
+  else if (act === "nego-confirm"){ resolveNego(id, UI.negoFor === id ? UI.negoPrice : "ask", UI.negoFor === id ? UI.negoTrade : "none"); }
   else if (act === "nego-end"){ var nv = null; G.visitors.forEach(function(x){ if (x.id === id) nv = x; }); if (nv && nv.isRepeat && nv.loyalId && Array.isArray(G.loyal)){ G.loyal.forEach(function(le){ if (le.id === nv.loyalId && !le.done){ le.attempts = (le.attempts||0)+1; if (le.attempts >= 3) le.done = true; else le.dueDay = G.day + ri(20, 60); } }); } G.visitors = G.visitors.filter(function(x){ return x.id !== id; }); closeModal(); saveGame(); render(); }
   else if (act === "nego-assign"){ var sel = document.getElementById("nego-car"); if (sel){ G.visitors.forEach(function(x){ if (x.id === id) x.carId = sel.value; }); openNego(id); } }
   else if (act === "claim"){ resolveClaim(id, b.getAttribute("data-mode")); }
