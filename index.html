@@ -655,7 +655,7 @@ function newGame(cfg){
     diff: cfg.diff, region: cfg.region, spec: cfg.spec,
     day: 1, cash: diff.cash, loan: 0,
     rep: 50, adPlan: 1,
-    inventory: [], sold: [], customers: [], loyal: [], staff: [], candidates: [],
+    inventory: [], sold: [], customers: [], loyal: [], staff: [], candidates: [], apprDryStreak: 0,
     fac: { lot:0, workshop:0, studio:0, yard:0, lounge:0, showroom:0, store2:0 },
     market: {}, fuel: 172, economy: 1.0,
     fin: newFin(), finTotal: newFin(), monthHist: [],
@@ -794,6 +794,7 @@ function updateRivals(){
 }
 function ensureV2Fields(){
   if (!G) return;
+  if (typeof G.apprDryStreak !== "number") G.apprDryStreak = 0;
   if (!Array.isArray(G.loyal)) G.loyal = [];
   if (G.stats && typeof G.stats.repeatVisits !== "number") G.stats.repeatVisits = 0;
   if (G.stats && typeof G.stats.repeatSales !== "number") G.stats.repeatSales = 0;
@@ -827,8 +828,19 @@ function creditStaff(role, key){
 }
 function refreshCandidates(){
   if (!G) return;
+  /* 査定スタッフ救済：査定0人のプールが2回連続したら、次のプールでは査定を最低1人保証する。
+     通常時の抽選（5職種均等・候補4人）は変えない。連続カウントはセーブに保存され、
+     旧セーブで未設定の場合は0として扱う。 */
+  var dry = (typeof G.apprDryStreak === "number") ? G.apprDryStreak : 0;
+  var guarantee = dry >= 2;
   G.candidates = [];
   for (var i=0;i<4;i++){ G.candidates.push(mkStaff(pick(ROLES).id)); }
+  var hasAppr = G.candidates.some(function(s){ return s.role === "appr"; });
+  if (guarantee && !hasAppr){
+    G.candidates[ri(0, G.candidates.length - 1)] = mkStaff("appr");
+    hasAppr = true;
+  }
+  G.apprDryStreak = hasAppr ? 0 : dry + 1;
 }
 function staffSkill(role, store){
   var list = G.staff.filter(function(s){
@@ -2652,7 +2664,7 @@ function viewStaff(){
       (G.fac.store2 ? '<button class="btn sm" data-act="staff-move" data-id="' + s.id + '">' + storeName(dest) + 'へ異動</button>' : '') +
       '<button class="btn sm dgr" data-act="fire" data-id="' + s.id + '">退職させる</button></div></div>';
   }).join("") + '</div>';
-  h += '<h3 class="st">採用候補（毎週月曜に更新）</h3><div class="grid g2">' + G.candidates.map(function(s){
+  h += '<h3 class="st">採用候補（7日ごとに全員入れ替え・次回更新まであと' + (7 - (G.day % 7)) + '日）</h3><div class="grid g2">' + G.candidates.map(function(s){
     return '<div class="card"><div class="row"><b>' + esc(s.name) + '</b><span class="tag">' + roleName(s.role) + '</span>' +
       '<span class="tag ' + (s.tier === 2 ? "good" : s.tier === 0 ? "warn" : "") + '">' + esc(s.tierLabel || "") + '</span><span class="sp"></span><b>能力 ' + s.skill + '</b></div>' +
       '<div class="kv"><span>経歴</span><b class="small">' + esc(s.career || "—") + '</b></div>' +
