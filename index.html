@@ -1256,7 +1256,7 @@ function applyService(car, sq){
 function setPrice(carId, price){
   var car = findCar(carId);
   if (!car) return;
-  car.askPrice = clamp(Math.round(price/1000)*1000, 10000, 99990000);
+  car.askPrice = Math.max(Math.round(price/1000)*1000, 10000);
   G.tutorial.price = true;
   saveGame(); render();
 }
@@ -1268,7 +1268,7 @@ function bulkPrice(mode){
   var plan = cars.map(function(c){
     var np;
     if (mode === "reset") np = suggestPrice(c);
-    else { var pct = parseInt(mode, 10) || 0; np = clamp(Math.round(c.askPrice * (1 - pct/100) / 1000) * 1000, 10000, 99990000); }
+    else { var pct = parseInt(mode, 10) || 0; np = Math.max(Math.round(c.askPrice * (1 - pct/100) / 1000) * 1000, 10000); }
     return { car: c, np: np };
   });
   var before = cars.reduce(function(s,c){ return s + c.askPrice; }, 0);
