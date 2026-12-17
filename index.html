@@ -748,12 +748,14 @@ function mkStaff(role, skill){
     salary: Math.round(r.base * salMult / 1000) * 1000, years: years,
     career: careerFor(role, tier, years), tier: tier, exp: 0,
     tierLabel: tier === 2 ? "即戦力" : tier === 1 ? "経験者" : "未経験・伸びしろ",
-    record: { sold: 0, serviced: 0, bought: 0 } };
+    record: { sold: 0, serviced: 0, bought: 0, months: 0, managed: 0 } };
 }
 function ensureCareers(){
   if (!G) return;
   var fix = function(s){
-    if (!s.record) s.record = { sold: 0, serviced: 0, bought: 0 };
+    if (!s.record) s.record = { sold: 0, serviced: 0, bought: 0, months: 0, managed: 0 };
+    if (typeof s.record.months !== "number") s.record.months = 0; // 事務の月次処理カウンタ（旧セーブ補完）
+    if (typeof s.record.managed !== "number") s.record.managed = 0; // 店長の店舗運営カウンタ（旧セーブ補完）
     if (typeof s.exp !== "number") s.exp = 0;
     if (s.career) return;
     var tier = s.skill >= 65 ? 2 : s.skill >= 48 ? 1 : 0;
@@ -952,6 +954,38 @@ function growAppr(n){
   var after = apprLevel();
   if (after > before) addNews("目利き成長", "査定スタッフ「" + best.name + "」の目利きが " + APPR_LV_NAME[after].split("（")[0] + " に上がった（査定能力 " + best.skill + "）。仕入れ・下取りの場面で見える情報が増えた。", "good");
 }
+/* ---------- 月次成長の共通処理（事務・店長） ----------
+   事務・店長には仕入れ・販売のような日々の実務トリガーがないため、月次決算のたびに経験を積む（growAppr 型の移植）。
+   査定は仕入れ系トリガーが高頻度（月に何度も発火）なので最優秀者のみに絞っているが、月次は年12回しかないため
+   対象はその職種の全員とする（全員でも成長は年+4が上限で、査定の最優秀者より速くはならない。営業・整備の creditStaff も全員型）。
+   3か月で能力+1、上限95は growAppr・研修と統一。実績カウンタ（事務＝record.months／店長＝record.managed）も全員に加算する。 */
+function growMonthly(role, counterKey, newsTitle, newsBody){
+  var list = G.staff.filter(function(s){ return s.role === role; });
+  if (!list.length) return;
+  var grown = [];
+  list.forEach(function(s){
+    if (!s.record) s.record = { sold: 0, serviced: 0, bought: 0, months: 0, managed: 0 };
+    if (typeof s.record[counterKey] !== "number") s.record[counterKey] = 0;
+    s.record[counterKey]++;
+    s.exp = (typeof s.exp === "number" ? s.exp : 0) + 1;
+    var up = false;
+    while (s.exp >= 3 && s.skill < 95){ s.exp -= 3; s.skill++; up = true; }
+    if (up) grown.push(s);
+  });
+  if (grown.length) addNews(newsTitle, newsBody(grown), "good");
+}
+/* ---------- 事務スタッフの成長（月次処理の経験） ---------- */
+function growOffice(){
+  growMonthly("office", "months", "事務スタッフ成長", function(grown){
+    return "月次処理の経験を積み、事務スタッフ " + grown.map(function(s){ return "「" + s.name + "」"; }).join("・") + " の事務能力が上がった（" + grown.map(function(s){ return s.name + "：" + s.skill; }).join("／") + "）。諸経費の削減効果が高まる。";
+  });
+}
+/* ---------- 店長の成長（店舗運営の経験） ---------- */
+function growMgr(){
+  growMonthly("mgr", "managed", "店長成長", function(grown){
+    return "店舗運営の経験を積み、店長 " + grown.map(function(s){ return "「" + s.name + "」"; }).join("・") + " の運営能力が上がった（" + grown.map(function(s){ return s.name + "：" + s.skill; }).join("／") + "）。成約率の後押しと、トラブル時の評判の守りが強くなる。";
+  });
+}
 /* ---------- スタッフ研修（教育） ---------- */
 function trainCost(s){ return 60000 + s.skill * 1000; }
 function trainStaff(id){
@@ -1049,8 +1083,9 @@ function monthlyFixed(){
   var rent = region.rent + (G.fac.store2 ? 250000 : 0) + (G.fac.store3 ? 400000 : 0) + (G.fac.store4 ? 600000 : 0) + (G.fac.showroom ? 60000 : 0);
   var utilBase = region.rent * 0.12 + G.inventory.length * 1200;
   var util = Math.round(utilBase * (1 - Math.min(0.10, staffSkill("office") * 0.001))); // 事務スタッフが光熱費・諸経費の無駄を削減（能力×0.1%、上限10%。給与は削減対象外）
+  var utilSave = Math.round(utilBase) - util; // 事務スタッフによる削減額（削減がなければ払っていた額との差）。月次レポート等で見える化するために返す
   var sal = G.staff.reduce(function(s,x){ return s + x.salary; }, 0);
-  return { rent: rent, util: util, sal: sal, total: rent + util + sal };
+  return { rent: rent, util: util, utilSave: utilSave, sal: sal, total: rent + util + sal };
 }
 
 /* ---------- セーブ / ロード ---------- */
@@ -2162,6 +2197,8 @@ function monthEnd(){
     else addNews("目標未達", "最初の30日間は赤字着地。価格設定と仕入れ単価を見直そう。まだ取り返せる。", "bad");
   }
   G.fin = newFin();
+  growOffice(); // 事務スタッフは月次決算の実務で経験を積む
+  growMgr(); // 店長は店舗運営の実務で経験を積む
   // 倒産判定：月末に現金が大きくマイナス
   if (G.cash < -300000){
     G.gameOver = true;
@@ -2999,11 +3036,13 @@ function negoDetailHtml(v, car){
 /* ---------- 従業員 ---------- */
 function roleName(id){ return ROLES.filter(function(r){ return r.id===id; })[0].nm; }
 function recordText(s){
-  var r = s.record || { sold:0, serviced:0, bought:0 };
+  var r = s.record || { sold:0, serviced:0, bought:0, months:0, managed:0 };
   var parts = [];
   if (r.sold) parts.push("販売 " + r.sold + "台");
   if (r.serviced) parts.push("整備 " + r.serviced + "件");
   if (r.bought) parts.push("落札 " + r.bought + "件");
+  if (r.months) parts.push("月次処理 " + r.months + "回");
+  if (r.managed) parts.push("店舗運営 " + r.managed + "か月");
   return parts.length ? parts.join("／") : "まだ実績なし";
 }
 function viewStaff(){
@@ -3018,6 +3057,8 @@ function viewStaff(){
       '<div class="kv"><span>経歴</span><b class="small">' + esc(s.career || "—") + '</b></div>' +
       '<div class="kv"><span>能力</span><b>' + s.skill + '</b></div><div class="kv"><span>経験</span><b>' + s.years + '年</b></div>' +
       (s.role === "appr" ? '<div class="kv"><span>目利き</span><b class="small">' + APPR_LV_NAME[apprLevelOf(s.skill)] + '</b></div><div class="kv"><span>成長</span><b class="small">仕入れあと' + Math.max(0, 3 - (s.exp || 0)) + '件で能力+1／🎓研修でも+3</b></div>' : '') +
+      (s.role === "office" ? '<div class="kv"><span>成長</span><b class="small">' + (s.skill >= 95 ? '能力上限に到達' : '月次処理あと' + Math.max(0, 3 - (s.exp || 0)) + 'か月で能力+1／🎓研修でも+3') + '</b></div>' : '') +
+      (s.role === "mgr" ? '<div class="kv"><span>成長</span><b class="small">' + (s.skill >= 95 ? '能力上限に到達' : '店舗運営あと' + Math.max(0, 3 - (s.exp || 0)) + 'か月で能力+1／🎓研修でも+3') + '</b></div>' : '') +
       '<div class="kv"><span>在籍中の実績</span><b class="small">' + recordText(s) + '</b></div>' +
       '<div class="kv"><span>月給</span><b class="num">' + man(s.salary) + '</b></div>' +
       '<div class="small muted">' + ROLES.filter(function(r){ return r.id===s.role; })[0].desc + '</div>' +
@@ -3136,7 +3177,7 @@ function viewFin(){
   h += '<div class="grid g2" style="margin-top:12px"><div class="card"><h3 style="margin:0 0 6px">貸借対照表（概算）</h3><table class="tbl">' +
     finRow("現金", G.cash) + finRow("在庫評価額", stockVal) + finRow("資産合計", G.cash + stockVal, true) +
     finRow("借入金", -G.loan) + finRow("純資産（総資産）", netWorth(), true) + '</table>' +
-    '<div class="small muted">月末固定費の見込み：家賃 ' + man(monthlyFixed().rent) + '＋光熱費 ' + man(monthlyFixed().util) + '＋給料 ' + man(monthlyFixed().sal) + '＋利息 ' + man(Math.round(G.loan*0.006)) + '</div></div>';
+    '<div class="small muted">月末固定費の見込み：家賃 ' + man(monthlyFixed().rent) + '＋光熱費 ' + man(monthlyFixed().util) + (monthlyFixed().utilSave > 0 ? '（事務スタッフの削減 −' + yen(monthlyFixed().utilSave) + ' 込み）' : '') + '＋給料 ' + man(monthlyFixed().sal) + '＋利息 ' + man(Math.round(G.loan*0.006)) + '</div></div>';
   var histHasStores = (G.monthHist || []).some(function(r){ return !!r.stores; });
   var histStoreCols = [1,2,3,4].filter(function(n){ return (G.monthHist || []).some(function(r){ return r.stores && r.stores[String(n)]; }); });
   if (!histStoreCols.length) histStoreCols = [1, 2];
@@ -3255,7 +3296,9 @@ function openMonthReport(){
   var h = '<h3>📊 ' + r.label + ' 決算レポート</h3><table class="tbl">' +
     finRow("売上高", r.sales) + finRow("売上原価", -r.cogs) + finRow("売上総利益", r.gross, true) +
     finRow("整備費", -r.service) + finRow("広告費", -r.ads) + finRow("輸送・手数料・保管", -(r.transport + r.fees)) +
-    finRow("保証修理費", -r.warranty) + finRow("家賃", -r.fixed.rent) + finRow("光熱費", -r.fixed.util) + finRow("給料", -r.fixed.sal) +
+    finRow("保証修理費", -r.warranty) + finRow("家賃", -r.fixed.rent) + finRow("光熱費", -r.fixed.util) +
+    (r.fixed.utilSave > 0 ? '<tr><td class="small muted">　うち事務スタッフによる削減</td><td class="r num"><span class="pos">−' + yen(r.fixed.utilSave) + '</span></td></tr>' : '') +
+    finRow("給料", -r.fixed.sal) +
     finRow("利息", -r.interest) + finRow("営業利益", r.op, true) + '</table>';
   if (r.stores && multiStore()){
     h += '<h3 class="st">店舗別実績</h3><table class="tbl"><tr><th>店舗</th><th class="r">売上</th><th class="r">販売台数</th><th class="r">粗利</th></tr>' +
