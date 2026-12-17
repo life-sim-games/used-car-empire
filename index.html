@@ -681,7 +681,7 @@ function newGame(cfg){
     news: [], ach: {}, stats: { soldCount:0, boughtCount:0, claims:0, negoWin:0, negoLose:0, tradeins:0, buybacks:0, auctions:0, bizDeals:0, repeatVisits:0, repeatSales:0 },
     auction: [], buyOffers: [], dealerCars: [], visitors: [], searches: [],
     claims: [], reviews: [], repMonthStart: 50, buffs: { visitorDays:0, visitorMult:1 },
-    dealerTrust: 0, monthReport: null, gameOver: false,
+    dealerTrust: 0, monthReport: null, gameOver: false, pendingRetire: null,
     goal30done: false, tutorial: { buy:false, service:false, price:false, sale:false },
     rivals: makeRivals(), rival3done: false,
     storeFin: { "1": { sales:0, cogs:0, count:0 }, "2": { sales:0, cogs:0, count:0 }, "3": { sales:0, cogs:0, count:0 }, "4": { sales:0, cogs:0, count:0 } },
@@ -858,6 +858,15 @@ function ensureV2Fields(){
   ["1","2","3","4"].forEach(function(k){ if (!G.storeFin[k]) G.storeFin[k] = { sales:0, cogs:0, count:0 }; });
   (G.inventory || []).forEach(function(c){ if (!c.store) c.store = 1; if (typeof c.noWebSale !== "boolean") c.noWebSale = !!c.noWebSale; });
   (G.staff || []).forEach(function(s){ if (!s.store) s.store = 1; });
+  /* 退職の申し出（引き留めイベント）用フィールドの補完：旧セーブには無いので初期化する。
+     retainUntil は「この日まで退職申し出の対象外」という保護期限（0=保護なし）。
+     pendingRetire は未対応の申し出 { staffId, day, newSalary }。対象スタッフが既にいない場合は破棄する */
+  (G.staff || []).forEach(function(s){ if (typeof s.retainUntil !== "number") s.retainUntil = 0; });
+  if (!("pendingRetire" in G)) G.pendingRetire = null;
+  if (G.pendingRetire){
+    var prStaffOk = (G.staff || []).some(function(s){ return s.id === G.pendingRetire.staffId; });
+    if (!prStaffOk || typeof G.pendingRetire.newSalary !== "number") G.pendingRetire = null;
+  }
 }
 function creditStaff(role, key){
   var list = G.staff.filter(function(s){ return s.role === role; });
@@ -1929,6 +1938,74 @@ function setAdPlan(id){
   G.adPlan = id; saveGame(); render();
   toast("広告プランを変更：" + AD_PLANS[id].nm);
 }
+/* ---------- 退職の申し出（引き留めイベント） ---------- */
+var RETIRE_RAISE_RATE = 0.10;  /* 引き留め時の昇給率：月給 +10%（恒常的な昇給） */
+var RETIRE_PROTECT_DAYS = 90;  /* 引き留めたスタッフの再発保護期間（日） */
+function retireRaiseSalary(s){
+  /* 引き留めコスト＝月給の恒常昇給。+10% を千円単位に丸め、最低でも +5,000円にする。
+     選ぶ前に正確な金額を提示するため、申し出が発生した時点で新月給を確定して pendingRetire に保持する */
+  return Math.max(Math.round(s.salary * (1 + RETIRE_RAISE_RATE) / 1000) * 1000, s.salary + 5000);
+}
+function retireCandidates(){
+  /* 退職申し出の抽選対象。次は対象から外す：
+     ・配列の先頭1人（ゲーム開始時の初期営業スタッフ）…従来からの暗黙ルール
+     ・引き留め保護期間中のスタッフ（retainUntil >= 今日）
+     ・その職種で在職者がその人だけのスタッフ（例：査定が1人だけ）
+     また、未対応の申し出がある間は新たな申し出を発生させない */
+  if (!G || G.pendingRetire) return [];
+  if (!G.staff || G.staff.length < 3) return [];
+  var counts = {};
+  G.staff.forEach(function(s){ counts[s.role] = (counts[s.role] || 0) + 1; });
+  return G.staff.slice(1).filter(function(s){
+    if (typeof s.retainUntil === "number" && s.retainUntil >= G.day) return false;
+    if (counts[s.role] <= 1) return false;
+    return true;
+  });
+}
+function pendingRetireStaff(){
+  if (!G || !G.pendingRetire) return null;
+  var s = G.staff.filter(function(x){ return x.id === G.pendingRetire.staffId; })[0];
+  if (!s){ G.pendingRetire = null; return null; }
+  return s;
+}
+function openRetireModal(){
+  var s = pendingRetireStaff();
+  if (!s) return;
+  var pr = G.pendingRetire;
+  var diff = pr.newSalary - s.salary;
+  openModal('<h3>📩 退職の申し出</h3>' +
+    '<p><b>' + esc(s.name) + '</b>（' + esc(roleName(s.role)) + '・能力 ' + s.skill + '）が「一身上の都合で退職したい」と申し出ています。</p>' +
+    '<p>昇給して引き留めるか、このまま送り出すか選んでください。決めるまで日は進みません。</p>' +
+    '<table class="tbl">' +
+    '<tr><td>現在の月給</td><td class="r num">' + yen(s.salary) + '</td></tr>' +
+    '<tr><td>引き留めた場合の月給</td><td class="r num"><b>' + yen(pr.newSalary) + '</b>（毎月 +' + yen(diff) + '）</td></tr>' +
+    '</table>' +
+    '<p class="small muted">引き留めた場合、月給は今後ずっと ' + yen(pr.newSalary) + ' になります（月末の給料支払いに反映）。引き留めたスタッフは ' + RETIRE_PROTECT_DAYS + '日間、退職の申し出の対象から外れます。送り出した場合は給与の支払いがなくなりますが、人員が減ります。</p>' +
+    '<div class="grid g2" style="margin-top:12px">' +
+    '<button class="btn pri" data-act="retire-keep">昇給して引き留める（月給 ' + yen(pr.newSalary) + '）</button>' +
+    '<button class="btn dgr" data-act="retire-let">送り出す（退職させる）</button>' +
+    '<button class="btn" data-act="close-modal">あとで決める</button></div>');
+}
+function resolveRetire(keep){
+  var s = pendingRetireStaff();
+  if (!s){ closeModal(); return; }
+  var pr = G.pendingRetire;
+  if (keep){
+    var oldSal = s.salary;
+    s.salary = pr.newSalary;
+    s.retainUntil = G.day + RETIRE_PROTECT_DAYS;
+    G.pendingRetire = null;
+    addNews("引き留め", s.name + "（" + roleName(s.role) + "）を月給 " + yen(oldSal) + " → " + yen(s.salary) + " の昇給で引き留めた。当面は退職の心配はない。", "good");
+    toast(s.name + " を引き留めました（月給 " + yen(s.salary) + "）");
+  } else {
+    G.staff = G.staff.filter(function(x){ return x.id !== s.id; });
+    G.pendingRetire = null;
+    addNews("スタッフ退職", s.name + "（" + roleName(s.role) + "）が一身上の都合で退職した。人員補充を検討したい。", "bad");
+    toast(s.name + " が退職しました");
+  }
+  closeModal(); saveGame(); render();
+}
+
 /* ---------- ランダムイベント ---------- */
 var EVENTS = [
  { w:10, can:function(){ return true; }, run:function(){
@@ -1959,11 +2036,13 @@ var EVENTS = [
     var cat = G.inventory[ri(0, G.inventory.length-1)].cat;
     G.market[cat] = clamp(G.market[cat] * 1.07, 0.7, 1.6);
     return ["需要増加", cat + " の需要が増加し相場が上昇。自店の在庫にも追い風だ。", "good"]; } },
- { w:4, can:function(){ return G.staff.length >= 3; }, run:function(){
-    var s = pick(G.staff.slice(1));
+ { w:2, can:function(){ return retireCandidates().length > 0; }, run:function(){
+    /* 即退職はさせず「退職の申し出」として保留し、プレイヤーが引き留め／送り出しを判断する（openRetireModal）。
+       引き留め後の新月給はこの時点で確定させ、選ぶ前に正確な金額を提示する */
+    var s = pick(retireCandidates());
     if (!s) return ["スタッフ研修", "スタッフ研修を実施し、接客の基本を再確認した。", "info"];
-    G.staff = G.staff.filter(function(x){ return x.id !== s.id; });
-    return ["スタッフ退職", s.name + " が一身上の都合で退職した。人員補充を検討したい。", "bad"]; } },
+    G.pendingRetire = { staffId: s.id, day: G.day, newSalary: retireRaiseSalary(s) };
+    return ["退職の申し出", s.name + "（" + roleName(s.role) + "）が退職を申し出ている。引き留めるか送り出すか、対応を決めよう。", "bad"]; } },
  { w:4, can:function(){ return G.cash > 300000; }, run:function(){
     var cost = ri(4, 14) * 10000; G.cash -= cost; addFin("fees", cost);
     return ["想定外の出費", "店舗設備の修繕など想定外の出費 " + man(cost) + " が発生した。", "bad"]; } },
@@ -1985,6 +2064,7 @@ function fireEvent(){
 function advanceDay(force){
   if (G.gameOver) return;
   if (!force && activeClaims().length){ openClaimConfirm(); return; }
+  if (!force && G.pendingRetire){ openRetireModal(); return; }
   G.day++;
   var diff = DIFFS[G.diff];
   // 市場変動
@@ -2055,6 +2135,7 @@ function advanceDay(force){
   checkAch();
   saveGame(); render();
   if (G.monthReport){ openMonthReport(); }
+  else if (G.pendingRetire){ openRetireModal(); }
 }
 function monthEnd(){
   var fixed = monthlyFixed();
@@ -2313,6 +2394,7 @@ function render(){
     '<span>在庫 <b>' + G.inventory.length + '/' + stockCap() + '</b></span>' +
     '<span>評判 <span class="repbar"><i style="width:' + G.rep + '%"></i></span> <b>' + Math.round(G.rep) + '</b>｜口コミ <b style="color:#ffd166">' + reviewStarsDisp() + '</b></span>' +
     (activeClaims().length ? '<button class="claim-badge" data-act="claim-goto">📞 クレーム ' + activeClaims().length + '件 未対応</button>' : '') +
+    (G.pendingRetire ? '<button class="claim-badge" data-act="retire-goto">📩 退職の申し出 未対応</button>' : '') +
     '<button class="daybtn" data-act="next-day">▶ 次の日へ</button>' +
     '</div></div></header>';
   // nav
@@ -2327,6 +2409,7 @@ function render(){
     return '<button class="tab' + (UI.view === t[0] ? " on" : "") + '" data-act="tab" data-id="' + t[0] + '">' + t[1] + (t[2] ? '<span class="bdg">' + t[2] + '</span>' : '') + '</button>';
   }).join("") + '</div></nav>';
   if (activeClaims().length) html += '<div class="claim-banner"><div class="claim-banner-in"><b>📞 未対応のクレームが ' + activeClaims().length + '件あります</b><span class="small">販売した車両の不具合対応が待っています。放置したまま日を進めることもできますが、対応はお早めに。</span><span class="sp"></span><button class="btn sm pri" data-act="claim-goto">対応する</button></div></div>';
+  if (G.pendingRetire) html += '<div class="claim-banner"><div class="claim-banner-in"><b>📩 スタッフから退職の申し出があります</b><span class="small">引き留めるか送り出すかの対応が待っています。決めるまで日は進みません。</span><span class="sp"></span><button class="btn sm pri" data-act="retire-goto">対応する</button></div></div>';
   html += '<main>';
   if (G.gameOver) html += viewGameOver();
   else if (UI.view === "dash") html += viewDash();
@@ -3231,6 +3314,9 @@ document.addEventListener("click", function(e){
   else if (act === "claim"){ resolveClaim(id, b.getAttribute("data-mode")); }
   else if (act === "claim-goto"){ gotoClaims(); }
   else if (act === "claim-proceed"){ closeModal(); advanceDay(true); }
+  else if (act === "retire-keep"){ resolveRetire(true); }
+  else if (act === "retire-let"){ resolveRetire(false); }
+  else if (act === "retire-goto"){ openRetireModal(); }
   else if (act === "hire"){ hireStaff(id); }
   else if (act === "fire"){ fireStaff(id); }
   else if (act === "train"){ trainStaff(id); }
