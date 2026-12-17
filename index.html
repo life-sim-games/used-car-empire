@@ -823,6 +823,20 @@ function ensureV2Fields(){
   if (G.stats && typeof G.stats.repeatVisits !== "number") G.stats.repeatVisits = 0;
   if (G.stats && typeof G.stats.repeatSales !== "number") G.stats.repeatSales = 0;
   if (!Array.isArray(G.reviews)) G.reviews = [];
+  /* 口コミ重複の移行処理：旧セーブで同じ購入者・同じ車の口コミが複数ある場合、最新の1件（配列の先頭側）に寄せる。
+     匿名（「購入者」）は別人の可能性があるため対象外 */
+  if (G.reviews.length > 1){
+    var seenRv = {}, dedupedRv = [];
+    G.reviews.forEach(function(r){
+      if (r && r.name && r.name !== "購入者"){
+        var keyRv = r.name + " " + (r.car || "");
+        if (seenRv[keyRv]) return;
+        seenRv[keyRv] = 1;
+      }
+      dedupedRv.push(r);
+    });
+    G.reviews = dedupedRv;
+  }
   if (typeof G.repMonthStart !== "number") G.repMonthStart = (typeof G.rep === "number" ? G.rep : 50);
   if (!("reviewAvgMonthStart" in G)) G.reviewAvgMonthStart = (typeof reviewAvg === "function") ? reviewAvg() : null;
   if (G.stats && typeof G.stats.bizDeals !== "number") G.stats.bizDeals = 0;
@@ -954,11 +968,11 @@ function trainStaff(id){
 }
 /* ---------- 口コミ・レビュー ---------- */
 var REVIEW_TEXTS = {
-  5: ["対応が丁寧で、車の状態も説明通り。安心して買えました","納車後のフォローまで完璧。次もここで買いたい","価格も状態も大満足。知人にも勧めました"],
-  4: ["説明が分かりやすく、気持ちよく買えました","おおむね満足。納車もスムーズでした","価格相応に良い車でした。対応も好印象"],
-  3: ["普通の対応。可もなく不可もなく","車自体は悪くないが、納車まで少し時間がかかった","説明と少し違う点もあったが、許容範囲"],
-  2: ["納車後に小さな不具合が…対応はしてもらえたが不安が残る","価格の割に状態が今ひとつ。正直、割高に感じた"],
-  1: ["買ってすぐに不具合。対応も冷たかった","説明と状態が全然違う。二度と利用しない","クレームへの対応が最悪。口コミで警告したい"]
+  5: ["対応が丁寧で、車の状態も説明通り。安心して買えました","納車後のフォローまで完璧。次もここで買いたい","価格も状態も大満足。知人にも勧めました","相場よりお得に買えたのに状態も良くて驚きました","説明が分かりやすく、押し売り感ゼロ。気持ちよく決められました","納車が早くて助かりました。車もピカピカで満足です","気になる点を先に教えてくれて信頼できました","店の雰囲気が良く、家族で安心して選べました","予算内で希望通りの車が見つかりました。大満足です","整備がしっかりしていて、納車後も絶好調です","初めての中古車購入でしたが、丁寧に相談に乗ってもらえました","アフターフォローが手厚くて安心感が違います"],
+  4: ["説明が分かりやすく、気持ちよく買えました","おおむね満足。納車もスムーズでした","価格相応に良い車でした。対応も好印象","状態の説明が正直で、納得して買えました","多少の小傷はありましたが、価格を考えれば十分満足です","対応は丁寧でした。納車まで少し待ちましたが許容範囲","希望に近い車を提案してもらえました","店内が清潔で、ゆっくり車を見られました","値引き交渉にも誠実に応じてくれました","購入後の手続きがスムーズで助かりました","車の状態は良好。次も候補に入れたいお店です","電話での問い合わせにも丁寧に答えてもらえました"],
+  3: ["普通の対応。可もなく不可もなく","車自体は悪くないが、納車まで少し時間がかかった","説明と少し違う点もあったが、許容範囲","価格は普通。車の状態も年式なりです","接客は事務的でしたが、特に問題はなし","良くも悪くも普通のお店という印象","気になる点はあったが、値段相応かなと思います","納車時の説明が少し駆け足でした","車は気に入っています。対応はまあまあ","期待しすぎなければ普通に買えるお店"],
+  2: ["納車後に小さな不具合が…対応はしてもらえたが不安が残る","価格の割に状態が今ひとつ。正直、割高に感じた","説明で聞いていなかった傷があって残念でした","納車が予定よりだいぶ遅れました","対応が遅く、何度も連絡することになりました","車の状態は写真の印象より古びていました","購入後のフォローがほとんどなく不安です","値段の割に整備が甘い気がします","接客は悪くないが、車の状態に不満が残ります","細かい不具合が重なり、修理費がかさみました","説明と実車の印象が少し違いました","期待していた分、落差が大きかったです"],
+  1: ["買ってすぐに不具合。対応も冷たかった","説明と状態が全然違う。二度と利用しない","クレームへの対応が最悪。口コミで警告したい","納車直後からトラブル続きでがっかりです","不具合を伝えてもまともに取り合ってもらえませんでした","この価格でこの状態は正直ありえません","説明されていない故障があり、修理代が痛いです","対応の遅さに呆れました。おすすめしません","車も接客も期待外れでした","安くない買い物だったのに、後味が悪すぎます","点検済みと聞いたのに不具合だらけでした","もっと状態を正直に説明してほしかった"]
 };
 function starsText(n){ var s = ""; for (var i = 1; i <= 5; i++) s += (i <= Math.round(n) ? "★" : "☆"); return s; }
 function repStars(){ return clamp((typeof G.rep === "number" ? G.rep : 50) / 20, 0.5, 5); }
@@ -977,10 +991,41 @@ function reviewStarsDisp(){
   var a = reviewAvg();
   return a != null ? "★" + a.toFixed(1) : "★―（まだ口コミなし）";
 }
-function addReview(stars, name, carName){
+/* クレーム対応由来の口コミ専用文。経路ごとにトーンを合わせる（full=全額負担で信頼回復／half=一部負担で複雑／refuse=拒否で不満／occur=不具合発覚直後で不安） */
+var CLAIM_REVIEW_TEXTS = {
+  full: ["不具合が出ましたが、すぐに無償で直してもらえました。誠実な対応に感謝です","購入後に故障があり心配でしたが、費用は全額お店持ちで修理してくれました","トラブルの連絡をしたら当日に見てもらえて、対応の速さに驚きました","不具合は残念でしたが、説明も丁寧で最後まで責任を持って対応してくれました","修理の仕上がりも問題なく、かえって信頼感が増しました","故障の相談をしたら嫌な顔ひとつせず対応してくれて安心しました","修理の進み具合をこまめに連絡してくれて安心できました","費用負担ゼロで直してもらえたので、結果的には満足しています","不具合自体は痛かったですが、対応が早くて助かりました","アフター対応がしっかりしている店だと分かり、次もここで買いたいです"],
+  half: ["対応はしてもらえましたが、修理費の半分は自己負担でした","直してもらえたのは助かりましたが、少しモヤモヤが残ります","不具合の対応は半額負担。納得はしていますが満点ではないです","修理自体はきちんと直りました。負担割合には少し不満が残ります","対応は早かったものの、費用を折半と言われて複雑な気持ちでした","結果的に直ったので良かったですが、最初から完璧な状態で渡してほしかった","お店も半分持ってくれましたが、正直全額見てほしかったです","説明は丁寧でした。ただ自己負担が出たのは残念でした","対応してもらえたこと自体は評価します。星は負担分を引いて3つで"],
+  refuse: ["不具合を訴えましたが、対応してもらえませんでした","購入後の故障について相談したところ、門前払いでした","修理費は全額自己負担と言われ、がっかりしました","不具合の連絡をしても取り合ってもらえず、不信感が残りました","買ったばかりの故障なのに、対応はできないとのことでした","説明を求めましたが、納得できる回答はもらえませんでした","結局よその修理工場で直しました。対応には不満です","売る前と後で態度が違うように感じました","不具合への対応をお願いしましたが、話を聞いてもらえませんでした","購入後のサポートは期待できないお店でした"],
+  occur: ["購入して間もなく不具合が出て、お店に連絡しました。不安です","走行中に異音がし始めました。対応してもらえるか心配です","納車から数日で故障の兆候が…。連絡はしましたが不安が残ります","不具合が出て問い合わせ中です。返事が遅くて心配になりました","エンジンまわりに違和感があり、お店に見てもらうことになりました","買ってすぐの不具合は正直ショックでした。これからの対応に期待します","修理費がどれくらいかかるのか、説明がまだ不十分に感じます","不具合の連絡を入れたところです。対応待ちで落ち着きません","状態が良いと聞いて買ったのに、早々に不具合が出ました","クレームの電話をしました。誠実に対応してもらえることを願います"]
+};
+/* 口コミ本文の選択：既存の口コミ一覧で使われている文はなるべく避け、未使用の文から選ぶ（全部使用済みの場合のみ再利用）。
+   kind が指定されればクレーム対応専用プールから選ぶ */
+function pickReviewText(stars, kind){
+  var pool = (kind && CLAIM_REVIEW_TEXTS[kind]) ? CLAIM_REVIEW_TEXTS[kind] : (REVIEW_TEXTS[stars] || REVIEW_TEXTS[3]);
+  var used = {};
+  (G.reviews || []).forEach(function(r){ if (r && r.text) used[r.text] = 1; });
+  var fresh = pool.filter(function(t){ return !used[t]; });
+  return pick(fresh.length ? fresh : pool);
+}
+function addReview(stars, name, carName, kind){
   if (!Array.isArray(G.reviews)) G.reviews = [];
-  var pool = REVIEW_TEXTS[stars] || REVIEW_TEXTS[3];
-  G.reviews.unshift({ day: G.day, stars: stars, name: name || "購入者", car: carName || "", text: pick(pool) });
+  var nm = name || "購入者";
+  var cn = carName || "";
+  var txt = pickReviewText(stars, kind);
+  /* 同じ購入者・同じ車の口コミは1件に統一する：既存があれば最新内容（星・本文・日付）で上書きして先頭へ。
+     匿名（「購入者」）は別人の可能性があるため上書き対象にしない */
+  if (nm !== "購入者"){
+    for (var i = 0; i < G.reviews.length; i++){
+      var r = G.reviews[i];
+      if (r && r.name === nm && (r.car || "") === cn){
+        r.stars = stars; r.text = txt; r.day = G.day;
+        G.reviews.splice(i, 1);
+        G.reviews.unshift(r);
+        return;
+      }
+    }
+  }
+  G.reviews.unshift({ day: G.day, stars: stars, name: nm, car: cn, text: txt });
   if (G.reviews.length > 30) G.reviews.length = 30;
 }
 function reviewsHtml(limit){
@@ -1806,19 +1851,19 @@ function resolveClaim(id, mode){
   if (mode === "full"){
     G.cash -= cl.cost; addFin("warranty", cl.cost);
     G.rep = clamp(G.rep + 1.5, 1, 100);
-    if (Math.random() < 0.7) addReview(ri(4, 5), cl.buyer, cl.carName);
+    if (Math.random() < 0.7) addReview(ri(4, 5), cl.buyer, cl.carName, "full");
     addNews("クレーム対応", cl.carName + " の不具合を無償修理（" + man(cl.cost) + "）。購入者からは丁寧な対応と感謝された。", "info");
     toast("無償修理で対応しました（評判アップ）");
   } else if (mode === "half"){
     var h = claimHalfCost(cl);
     G.cash -= h; addFin("warranty", h);
     G.rep = clamp(G.rep - 1 * repLossFactor(), 1, 100); // 店長がいると評判低下が緩和される
-    if (Math.random() < 0.4) addReview(3, cl.buyer, cl.carName);
+    if (Math.random() < 0.4) addReview(3, cl.buyer, cl.carName, "half");
     addNews("クレーム対応", cl.carName + " の修理費を一部負担（" + man(h) + "）。購入者は渋々納得。", "info");
     toast("一部負担で対応しました");
   } else {
     G.rep = clamp(G.rep - 4.5 * repLossFactor(), 1, 100); // 店長がいると評判低下が緩和される
-    if (Math.random() < 0.85) addReview(1, cl.buyer, cl.carName);
+    if (Math.random() < 0.85) addReview(1, cl.buyer, cl.carName, "refuse");
     addNews("クレーム対応", cl.carName + " の不具合対応を断ったところ、口コミサイトに厳しい投稿が…評判が下がった。", "bad");
     toast("対応を断りました（評判ダウン）");
   }
@@ -1990,7 +2035,7 @@ function advanceDay(force){
   G.claims.forEach(function(cl){
     if (!cl.resolved && !cl.active && G.day >= cl.dueDay){
       cl.active = true;
-      if (Math.random() < 0.5) addReview(2, cl.buyer, cl.carName);
+      if (Math.random() < 0.5) addReview(2, cl.buyer, cl.carName, "occur");
       addNews("クレーム発生", cl.buyer + " から「" + cl.carName + " の" + claimInfo(cl).symptom + "」で連絡。修理費の見込みは " + man(cl.cost) + "。ダッシュボードで詳細を読んでから対応を選ぼう。", "bad");
     }
   });
@@ -2306,7 +2351,7 @@ function viewTitle(){
   var h = '<main style="padding-top:26px"><div class="hero"><h1>USED CAR EMPIRE</h1>' +
     '<p style="font-size:16px;font-weight:700;opacity:1">— 中古車王への道 —</p>' +
     '<p>小さな中古車販売店からスタートし、仕入れ・整備・商談・資金繰りを乗り越えて総資産1億円の「中古車王」を目指す経営シミュレーション。</p>' +
-    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1"><b>Ver 1.3</b>：来店客の年齢・職業・予算・希望・下取り車が自然に噛み合うよう整合性を改善。満足したお客様が数年後に乗り換えで戻ってくる「常連・リピーター」機能を追加（下取りは前回購入車そのもの）。</p><p style="opacity:1"><b>Ver 1.4</b>：収録車種を128車種から160車種に拡大。シエンタ／ヴェルファイア／ジムニー／デリカD:5／ヴェゼル／シルビア／S2000／AZ-1など国産32車種を、車種ごとの専用イラストと実在の中古相場に寄せた価格・人気度・希少性つきで追加。</p><p style="opacity:1"><b>Ver 1.5</b>：商談で価格条件（値引き・オプション付帯）と下取り査定を組み合わせて提案できるように改善。条件を選ぶと成約見込と実質利益見込がその場で更新され、「この条件で提案する」で商談を実行します。</p><p style="opacity:1"><b>Ver 1.6</b>：商談の成約率で「価格（相場との差）」の影響を強化。相場より割高な値付けほど成約率が大きく下がるようになりました（相場どおり〜割安の価格帯は従来どおり）。お客様が金額を見て買うかどうかを決めるようになります。</p><p style="opacity:1"><b>Ver 1.7</b>：収録車種を160車種から172車種に拡大（レクサスRX／NX、ハイラックス、ランドクルーザープラド、ノア、エスティマ、インプレッサ、クロストレック、タフト、NV200バネット、CX-30、シビック タイプRを専用イラストつきで追加）。クラウンコンフォートやLFAなど特定車種の登場頻度も見直しました。あわせて店舗展開を拡張し、第3店舗・第4店舗まで順番に開設できるように（開設費・家賃は店舗ごとに上昇、在庫上限と来店も拡大）。クレームの「一部負担」では、選ぶ前に負担額が分かるようになりました。</p></div>';
+    '<p>オークションで目利きし、相場を読み、クレームに誠実に対応する。判断の積み重ねが会社を育てる。</p><p>登場車種：全' + MODELS.length + '車種（セダン／ハッチバック／ミニバン／SUV／軽トラックなど種別つき・車種ごとに専用イラスト）</p><p style="opacity:1">これまでの更新：全172車種（車種ごとの専用イラスト）／満足したお客様が乗り換えで戻る常連機能／商談は価格条件と下取り査定を組み合わせて提案でき、相場より割高だと成約率が下がる／店舗は第4店舗まで開設可能／クレームは選ぶ前に負担額を表示</p></div>';
   if (sv) h += '<div class="card" style="margin-top:14px"><div class="row"><div><b>セーブデータがあります</b><div class="small muted">前回の経営状態から再開できます</div></div><span class="sp"></span>' +
     '<button class="btn acc" id="btn-continue">▶ つづきから始める</button>' +
     '<button class="btn dgr" id="btn-wipe">セーブを削除</button></div></div>';
